@@ -1,12 +1,12 @@
 import { heightAt } from './snowpack.js';
 import { COLS, saltPrice, TOOLS, upgradeCost } from './config.js';
-import { $, rand, randRange } from './utils.js';
+import { $, touchScreen, rand, randRange } from './utils.js';
 import { game, snow, title, mouse, boxW, popups } from './state.js';
 import { isMuted, toggleMute, unlockAudio, hiss, tone } from './audio.js';
 import { measure } from './layout.js';
 import { shakeTitle } from './simulation.js';
 import { newGame } from './game.js';
-import { closeResult, locked, say, renderTools, showLevels } from './hud.js';
+import { showPaused, showSound, closeResult, locked, say, renderTools, showLevels } from './hud.js';
 import { saveProgress, UNLOCK } from './levels.js';
 
 export function useItem(k) {
@@ -92,23 +92,28 @@ $('snd').onclick = () => {
   toggleMute();
   updateSoundLabel();
 };
-export const updateSoundLabel = () => ($('snd').textContent = isMuted() ? 'Sound off' : 'Sound on');
+export const updateSoundLabel = () => showSound(!isMuted());
 function pause() {
   if (game.phase === 'dead' || game.phase === 'won') return;
   game.paused = !game.paused;
   mouse.down = false;
-  $('pause').textContent = game.paused ? 'Resume' : 'Pause';
+  showPaused(game.paused);
 }
 $('pause').onclick = pause;
-addEventListener('pointermove', (e) => {
+// Only one finger steers. Others can press the tool buttons in the meantime.
+let finger = null;
+const follow = (e) => {
   mouse.x = e.clientX;
   mouse.y = e.clientY;
+};
+addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse' || e.pointerId === finger) follow(e);
 });
 addEventListener('pointerdown', (e) => {
-  if (e.button || e.target.closest('button,#end')) return;
+  if (e.button || e.target.closest('button,#end') || (finger !== null && e.pointerId !== finger)) return;
   unlockAudio();
-  mouse.x = e.clientX;
-  mouse.y = e.clientY;
+  finger = e.pointerId;
+  follow(e);
   if (game.paused) return pause();
   if (game.phase === 'ready') game.phase = 'run';
   if (game.phase !== 'run') return;
@@ -119,9 +124,26 @@ addEventListener('pointerdown', (e) => {
     e.clientY < title.y + 8
   )
     shakeTitle();
-  mouse.down = true;
+  mouse.down = mouse.tapped = true;
 });
-for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, () => (mouse.down = false));
+const release = (e) => {
+  if (e.pointerId !== undefined && e.pointerId !== finger) return;
+  finger = null;
+  mouse.down = false;
+};
+for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, release);
+addEventListener('click', unlockAudio); // iOS only starts sound after a full tap
+
+// iPhones have no full screen for pages; there the game can be added to the home screen instead.
+const root = document.documentElement;
+$('full').hidden = !(touchScreen && document.fullscreenEnabled && root.requestFullscreen);
+$('full').onclick = () =>
+  (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen()).catch(() => {});
+for (const n of ['touchmove', 'gesturestart', 'dblclick'])
+  document.addEventListener(n, (e) => e.target.closest?.('#end') || (e.cancelable && e.preventDefault()), {
+    passive: false,
+  });
+
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && game.phase === 'run' && !game.paused) pause();
 });
@@ -132,3 +154,11 @@ addEventListener('keydown', (e) => {
   if (e.key === 'p' || e.key === 'P') pause();
 });
 addEventListener('resize', measure);
+// Catches every other reason for the box to move, such as a font arriving late.
+let boxSize = '';
+new ResizeObserver(([entry]) => {
+  const size = entry.contentRect.width + 'x' + entry.contentRect.height;
+  if (boxSize && size !== boxSize && game) measure();
+  boxSize = size;
+}).observe($('box'));
+addEventListener('orientationchange', () => setTimeout(measure, 300)); // iOS reports the new size late

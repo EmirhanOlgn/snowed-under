@@ -1,6 +1,6 @@
 import { COLS, CAPACITY, ICE, REPOSE } from './config.js';
 import { randRange, clamp } from './utils.js';
-import { game, cell, snow, floor, boxW, chunks } from './state.js';
+import { game, cell, snow, floor, floorMax, boxW, chunks } from './state.js';
 
 // The snow itself: a height field that piles up, slides and spills.
 export const heightAt = (x) => snow[clamp((x / cell) | 0, 0, COLS - 1)];
@@ -106,5 +106,5 @@ export function floorAt(x) {
 }
 export function depositFloor(x, m) {
   const i = clamp((x / 6) | 0, 0, floor.length - 1);
-  if (floor[i] < 70) floor[i] += m / 6;
+  if (floor[i] < floorMax) floor[i] = Math.min(floorMax, floor[i] + m / 6);
 }

@@ -2,7 +2,9 @@
 
 A cozy 2D snow-shoveling game for the browser. Snow keeps piling up on the box. Shovel it, blow it or plow it over the edge before the box gives way.
 
-**Play it: https://snow.emir.ws**
+**Play it: https://snow.emir.ws** (works on computers, phones and tablets)
+
+![A small orange character plows snow and a snowman off the edge, then clears the rest with a snow blower](assets/gameplay.gif)
 
 ## How to play
 
@@ -14,6 +16,10 @@ A cozy 2D snow-shoveling game for the browser. Snow keeps piling up on the box. 
 - Ice stops the plow. Switch to the shovel and break it with three clicks.
 - Never push a penguin off the box, it sets your goal back. Let go to lift the blade over it.
 - Watch out for blizzards, giant snowballs and parachuting snowmen. Try throwing snow at the moon.
+
+### On a phone
+
+Play upright or sideways; sideways gives you more room. Touch to move and work, lift your finger to raise the blade or throw. You can switch tools with a second finger. For full screen, use the button in the menu, or on an iPhone choose Share, then Add to Home Screen.
 
 ### Levels
 
@@ -47,7 +53,7 @@ Then open http://localhost:8000.
 Bump the version in `index.html` so browsers do not mix old and new files:
 
 ```bash
-sed -i 's/?v=3/?v=4/g' index.html
+sed -i 's/?v=4/?v=5/g' index.html
 ```
 
 ## Code

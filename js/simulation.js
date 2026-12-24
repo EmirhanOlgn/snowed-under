@@ -12,7 +12,18 @@ import {
   TOOLS,
   snowfall,
 } from './config.js';
-import { TAU, rand, randRange, clamp, store, keep, formatClock, formatWeight } from './utils.js';
+import {
+  buzz,
+  touchScreen,
+  TAU,
+  rand,
+  randRange,
+  clamp,
+  store,
+  keep,
+  formatClock,
+  formatWeight,
+} from './utils.js';
 import {
   game,
   screenW,
@@ -28,6 +39,8 @@ import {
   boxW,
   scale,
   toolScale,
+  floorMax,
+  pace,
   widthRatio,
   chunks,
   popups,
@@ -59,7 +72,11 @@ function aimBlower(px, py) {
 export function aim(px, py) {
   if (game.tool === 'blower') return aimBlower(px, py);
   // launch velocity toward the cursor
-  const tx = mouse.x - boxX - px,
+  // near the edge of the box (or of a phone screen) the throw always goes over it
+  let rx = mouse.x - boxX;
+  if (rx > boxW * 0.9) rx = Math.max(rx, boxW + 45);
+  if (rx < boxW * 0.1) rx = Math.min(rx, -45);
+  const tx = rx - px,
     ty = mouse.y - boxY - game.sag - py,
     T = clamp(0.42 + Math.hypot(tx, ty) / 1300, 0.4, 1);
   let vx = tx / T,
@@ -126,7 +143,7 @@ export function step(dt) {
   // weather
   const R = game.rules,
     due = (key, every) => every && (game.next[key] = (game.next[key] ?? every * 0.6) - dt) <= 0;
-  let rate = game.mode === 'endless' ? snowfall(game.t) : R.rate * (1 + game.t / 150);
+  let rate = game.mode === 'endless' ? snowfall(game.t) * pace : R.rate * pace * (1 + game.t / 150);
   if (run) {
     if (game.storm > 0) {
       game.storm -= dt;
@@ -168,7 +185,9 @@ export function step(dt) {
       const x = randRange(0.1, 0.9) * boxW;
       if (game.ice.length < ICE.max && Math.abs(x - p.x) > 60 * scale) {
         game.ice.push({ x, hp: ICE.hits, hit: 0, t: 0 });
-        say('Ice is forming. Switch to the shovel and break it with three clicks.');
+        say(
+          `Ice is forming. Switch to the shovel and break it with three ${touchScreen ? 'taps' : 'clicks'}.`,
+        );
       }
     }
     if (due('birds', R.birds)) {
@@ -176,7 +195,7 @@ export function step(dt) {
       if (game.birds.length < 3) {
         const dir = rand() < 0.5 ? -1 : 1;
         game.birds.push({ x: dir > 0 ? 6 : boxW - 6, y: -40, dir, v: 0, pushed: 0, t: 0 });
-        say('A penguin is crossing. Let go of the button to lift the blade over it.');
+        say('A penguin is crossing. Let go to lift the blade over it.');
       }
     }
   }
@@ -277,7 +296,8 @@ export function step(dt) {
   p.y += (-heightAt(p.x) * 0.8 - p.y) * Math.min(1, dt * 14);
   const reach = (truck ? 46 : 30) * (0.7 + 0.3 * scale),
     bx = p.x + p.dir * reach;
-  if (dig && !p.dig && shovel) chopIce();
+  if (mouse.tapped && shovel && !p.stun && !dead) chopIce();
+  mouse.tapped = false;
   p.dig = dig;
   if (game.mode !== 'calm') runEngine(dt, dig && !shovel);
   setWall(-1);
@@ -371,6 +391,7 @@ export function step(dt) {
       o.hit = 0.3;
       tone(210, 0.3, 0.14, 'square', 90);
       hiss(2600, 0.25, 0.16);
+      buzz(40);
       say('Clang! The plow cannot cut ice. Use the shovel, or lift the blade over it.');
     }
   }
@@ -439,6 +460,7 @@ export function step(dt) {
           m: 16,
         });
       game.sagV += 90;
+      buzz(60);
       hiss(180, 0.5, 0.3);
       if (Math.abs(o.x - p.x) < 38 && !dead) {
         p.stun = 1.1;
@@ -509,7 +531,7 @@ export function step(dt) {
   }
   // load, sag and collapse
   const L = (game.load = totalLoad());
-  game.sagV += ((L * 17 - game.sag) * 70 - game.sagV * 9) * dt;
+  game.sagV += ((L * (floorMax < 20 ? 6 : 17) - game.sag) * 70 - game.sagV * 9) * dt;
   game.sag += game.sagV * dt;
   if (run) game.peak = Math.max(game.peak, L);
   if (run && game.goal && game.out >= game.goal) return winLevel();
@@ -571,6 +593,7 @@ function chopIce() {
 }
 function losePenguin(o) {
   game.lost++;
+  buzz(120);
   tone(700, 0.5, 0.12, 'triangle', 180);
   const x = clamp(o.x, 50, boxW - 50);
   if (game.goal) {
@@ -635,7 +658,7 @@ function winLevel() {
       (game.lost
         ? ' Losing a penguin cost you a flake.'
         : stars < 3
-          ? ` Stay under ${STAR_LOAD[stars - 1] * 100}% for ${stars + 1} stars.`
+          ? ` Stay under ${Math.round(STAR_LOAD[stars - 1] * 100)}% for ${stars + 1} stars.`
           : ' Spotless work!') +
       (bonus ? ` Bonus: ${bonus} coins.` : '') +
       ((!before && tips[game.level]) || ''),

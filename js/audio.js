@@ -8,9 +8,10 @@ export function toggleMute() {
   unlockAudio();
 }
 
-// Everything is synthesised, there are no unlockAudio files.
+// Everything is synthesised, there are no audio files.
 let ac, noise;
 export function unlockAudio() {
+  if (ac?.state === 'suspended') ac.resume(); // iOS suspends sound in the background
   if (ac || muted) return;
   try {
     ac = new AudioContext();

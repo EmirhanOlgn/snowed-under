@@ -48,6 +48,15 @@ const flake = (on) =>
   `<svg viewBox="0 0 20 20" class="${on ? 'won' : ''}" aria-hidden="true"><path d="M10 1v18M2.2 5.5l15.6 9M2.2 14.5l15.6-9M7 2l3 3 3-3M7 18l3-3 3 3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
 const starRow = (n) => [1, 2, 3].map((i) => flake(i <= n)).join('');
 
+export function showPaused(paused) {
+  $('pause').classList.toggle('off', paused);
+  $('pause').ariaLabel = $('pause').title = paused ? 'Resume' : 'Pause';
+}
+export function showSound(on) {
+  $('snd').classList.toggle('off', !on);
+  $('snd').ariaLabel = $('snd').title = on ? 'Sound on' : 'Sound off';
+}
+
 export function showResult(title, text, button, stars = 0) {
   $('endTitle').textContent = title;
   $('sum').textContent = text;

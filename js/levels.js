@@ -1,4 +1,5 @@
-import { store } from './utils.js';
+import { store, touchScreen } from './utils.js';
+import { pace } from './state.js';
 
 // Each level adds one idea. `rate` is snowfall in px of depth per second, `secs` is roughly how
 // long the goal takes. gold, men, balls, storm, ice and birds are the seconds between two of them.
@@ -52,7 +53,7 @@ export const LEVELS = [
     gold: 13,
     men: 26,
     ice: 8,
-    hint: 'Ice stops the plow. Break it with three clicks of the shovel.',
+    hint: `Ice stops the plow. Break it with three ${touchScreen ? 'taps' : 'clicks'} of the shovel.`,
   },
   {
     name: 'Heads up',
@@ -120,7 +121,7 @@ export function levelRules(n) {
   };
 }
 // Goal in px² of snow on a full-width (860 px) box.
-export const levelGoal = (r) => 5000 + r.rate * 860 * r.secs;
+export const levelGoal = (r) => 5000 + r.rate * pace * 860 * r.secs;
 export const STAR_LOAD = [0.75, 0.55]; // peak load to stay under for two and three stars
 export const starsFor = (peak) => (peak < STAR_LOAD[1] ? 3 : peak < STAR_LOAD[0] ? 2 : 1);
 export const UNLOCK = { shovel: 1, blower: 3, plow: 5 }; // level at which the shop sells a tool

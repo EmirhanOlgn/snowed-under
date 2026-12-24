@@ -3,6 +3,8 @@ export const TAU = Math.PI * 2;
 export const rand = Math.random;
 export const randRange = (a, b) => a + rand() * (b - a);
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+export const touchScreen = matchMedia('(pointer: coarse)').matches;
+export const buzz = (ms) => touchScreen && navigator.vibrate?.(ms);
 export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // localStorage may be blocked, so every access is guarded.

@@ -3,7 +3,7 @@ import { $ } from './utils.js';
 import { snow, setGame, boxW, chunks, popups } from './state.js';
 import { measure } from './layout.js';
 import { levelGoal, levelRules, progress, reached } from './levels.js';
-import { say, renderTools, closeResult } from './hud.js';
+import { showPaused, say, renderTools, closeResult } from './hud.js';
 
 const MODES = { levels: 'Levels', endless: 'Endless', calm: 'Calm' };
 const ENDLESS = { gold: 14, men: 24, balls: 28, storm: 42, ice: 17, birds: 19 };
@@ -58,7 +58,7 @@ export function newGame(mode, level = reached()) {
   }
   closeResult();
   $('mode').textContent = 'Mode: ' + MODES[mode];
-  $('pause').textContent = 'Pause';
+  showPaused(false);
   say(
     campaign
       ? `${rules.name}. ${rules.hint}`

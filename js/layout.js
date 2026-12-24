@@ -3,7 +3,6 @@ import {
   game,
   screenW,
   boxX,
-  floor,
   title,
   moon,
   setScreen,
@@ -13,6 +12,7 @@ import {
   boxY,
   boxW,
   scale,
+  chunks,
   pixelRatio,
 } from './state.js';
 
@@ -36,15 +36,18 @@ export function measure() {
   setBox(r);
   if (game) {
     game.p.x *= boxW / ow;
-    for (const a of [game.men, game.gold, game.balls]) for (const o of a) o.x *= boxW / ow;
+    for (const a of [game.men, game.gold, game.balls, game.ice, game.birds, chunks])
+      for (const o of a) o.x *= boxW / ow;
   }
   const n = Math.ceil(screenW / 6) + 1;
-  if (floor.length !== n) resetFloor(n);
+  resetFloor(n);
   moon.r = clamp(screenW * 0.026, 17, 30);
   moon.x = boxX + boxW * 0.76;
   moon.y = Math.max(moon.r + 14, boxY * 0.2 + 10);
+  if (boxY < 300) moon.x = boxX + boxW * 0.88;
   // top edge of each title glyph column: snow settles here
-  const fs = clamp(boxW * 0.085, 34, 66);
+  const low = boxY < 300; // phones held sideways have little sky
+  const fs = low ? clamp(boxY * 0.15, 24, 40) : clamp(boxW * 0.085, 34, 66);
   title.font = `400 ${fs}px Newsreader, Georgia, serif`;
   title.text = 'Snowed Under';
   const o = document.createElement('canvas'),
@@ -60,7 +63,7 @@ export function measure() {
   title.w = w;
   title.fs = fs;
   title.x = boxX + boxW / 2 - w / 2;
-  title.y = Math.max(fs + 8, boxY - 128 * scale - fs * 0.35);
+  title.y = low ? 44 + fs : Math.max(fs + 8, boxY - Math.max(128 * scale, 122) - fs * 0.35);
   title.top = [];
   for (let x = 0; x < w; x += 2) {
     let y = 0;
