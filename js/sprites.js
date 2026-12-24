@@ -1,7 +1,6 @@
-import { SHOVEL, SNOW, SHADE } from './config.js';
+import { ICE, SHOVEL, SNOW, SHADE } from './config.js';
 import { $, TAU, rand, clamp } from './utils.js';
 import { game, scale, toolScale, boxW } from './state.js';
-import { heightAt } from './snowpack.js';
 import { aim, power } from './simulation.js';
 
 export const canvas = $('fx'),
@@ -327,8 +326,7 @@ function dot(color) {
   return o;
 }
 export const FLAKE = dot('#e6e4dd'),
-  CLUMP = dot('#f3f1eb'),
-  SHARD = dot('#a9dbe0');
+  CLUMP = dot('#f3f1eb');
 export const stamp = (img, x, y, r) => ctx.drawImage(img, x - r, y - r, r * 2, r * 2);
 
 export function penguin(o) {
@@ -355,17 +353,148 @@ export function penguin(o) {
   blob(-2, 7, 3.6, 10, '#1f2126');
   ctx.restore();
 }
+// ---- ice ----
+// A rounded lump of clear ice, roughly 60 px wide, standing on 0,0.
+const ICE_SHAPE = new Path2D(
+  'M-30 4C-32-7-28-15-21-17C-21-27-14-35-6-34C-2-42 10-43 14-34C16-31 16-28 16-26C25-25 32-14 30 4Z',
+);
+const ICE_CRACKS = [
+  [-3, -36, -6, -27, 0, -20, -5, -11, -2, -2],
+  [16, -26, 9, -20, 11, -13, 4, -8, 6, 0],
+  [0, -20, 9, -20],
+  [-5, -11, -14, -9, -19, -14, -26, -10],
+];
+let iceImage = null;
+function iceSprite() {
+  if (iceImage) return iceImage;
+  const z = 3;
+  iceImage = document.createElement('canvas');
+  iceImage.width = 80 * z;
+  iceImage.height = 60 * z;
+  const q = iceImage.getContext('2d');
+  q.setTransform(z, 0, 0, z, 40 * z, 50 * z);
+  const body = q.createLinearGradient(8, -42, -8, 4);
+  body.addColorStop(0, '#e6f6f5f2');
+  body.addColorStop(0.45, '#a9d8dcec');
+  body.addColorStop(1, '#6fb0bde6');
+  q.fillStyle = body;
+  q.fill(ICE_SHAPE);
+  q.save();
+  q.clip(ICE_SHAPE);
+  const curve = (color, d) => {
+    q.fillStyle = color;
+    q.fill(new Path2D(d));
+  };
+  curve('#4f93a366', 'M-34 6C-34-12-24-20-19-19C-22-8-14 0-4 6Z'); // shadow side
+  curve('#5a9dac4d', 'M-8 6C-14-8-10-22-6-34C-3-22 2-10 14 6Z'); // seam between the lumps
+  curve('#f4fcfb73', 'M4-38C12-38 14-32 12-24C10-16 14-8 20-2C10-6 4-14 5-24C5-30 2-34 4-38Z'); // light inside
+  curve('#f4fcfb59', 'M-15-28C-12-31-9-30-10-25C-12-18-13-13-11-7C-16-12-18-22-15-28Z');
+  q.fillStyle = '#f4fcfb8c';
+  for (const [x, y, r] of [
+    [-20, -7, 1.3],
+    [-16, -3, 0.9],
+    [17, -13, 1.4],
+    [21, -7, 1],
+    [1, -9, 1.1],
+  ]) {
+    q.beginPath();
+    q.arc(x, y, r, 0, TAU);
+    q.fill();
+  }
+  q.restore();
+  q.strokeStyle = '#f3fbfbb3';
+  q.lineWidth = 1.3;
+  q.stroke(ICE_SHAPE);
+  // snow resting on top
+  q.fillStyle = SNOW;
+  q.fill(new Path2D('M-9-32C-6-43 11-46 16-33C12-30 10-35 6-32C3-29 0-35-3-31C-5-29-7-30-9-32Z'));
+  q.fill(new Path2D('M-24-16C-23-23-18-27-14-26C-14-22-17-22-18-19C-20-16-22-18-24-16Z'));
+  q.fill(new Path2D('M17-26C23-26 28-20 29-15C26-16 25-20 22-20C20-20 19-24 17-26Z'));
+  return iceImage;
+}
 export function iceBlock(o) {
-  const k = (0.75 + 0.25 * scale) * Math.min(1, 0.3 + o.t * 1.5);
+  // freezes into place: shoots up, overshoots a little and settles
+  const u = Math.min(1, o.t / 0.9),
+    grow = 1 + 2.2 * (u - 1) ** 3 + 1.2 * (u - 1) ** 2,
+    k = 0.8 + 0.2 * scale,
+    knock = o.hit / 0.2,
+    side = o.x % 2 < 1 ? -1 : 1;
   ctx.save();
-  ctx.translate(o.x + (o.hit ? Math.sin(o.hit * 90) * 3 : 0), -heightAt(o.x) * 0.75 + 4);
-  ctx.scale(k, k);
-  poly('#7fc3cc', -25, 0, -21, -18, -10, -30, 4, -25, 15, -33, 24, -14, 26, 0);
-  poly('#a9dbe0', -21, -18, -10, -30, 4, -25, -4, -10, -17, -6);
-  poly('#cfeef0', 4, -25, 15, -33, 18, -20, 8, -13);
-  line('#e9fafa', 1.6, -17, -17, -10, -25);
-  if (o.hp < 3) line('#2f6b75', 2, -8, -28, -3, -17, -9, -9, -4, 0);
-  if (o.hp < 2) line('#2f6b75', 2, 15, -30, 9, -18, 14, -9, 8, 0);
+  ctx.translate(o.x + Math.sin(o.hit * 70) * 2.5 * knock, o.y + 5);
+  ctx.scale(k * side * (1 + knock * 0.06) * (0.6 + 0.4 * grow), k * grow * (1 - knock * 0.09));
+  ctx.drawImage(iceSprite(), -40, -50, 80, 60);
+  const broken = ICE.hits - o.hp;
+  if (broken) {
+    // the newest cracks race through the ice, the older ones stay
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ICE_CRACKS.forEach((crack, i) => {
+      if (i >= broken * 2) return;
+      const fresh = i >= broken * 2 - 2,
+        points = fresh ? Math.max(2, Math.ceil((1 - knock) * (crack.length / 2))) : crack.length / 2;
+      for (const [color, width, shift] of [
+        ['#3f8494', 1.7, 0],
+        ['#f6fdfd', 0.8, 1],
+      ]) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        for (let j = 0; j < points; j++) ctx.lineTo(crack[j * 2] + shift, crack[j * 2 + 1]);
+        ctx.stroke();
+      }
+    });
+  }
+  // every few seconds a band of moonlight slides across
+  const sweep = ((o.t + o.x * 0.013) % 3.4) / 0.8;
+  if (sweep < 1 || knock > 0) {
+    ctx.save();
+    ctx.clip(ICE_SHAPE);
+    ctx.fillStyle = '#ffffff';
+    if (knock > 0) {
+      ctx.globalAlpha = knock * 0.45;
+      ctx.fillRect(-34, -46, 68, 52);
+    } else {
+      const x = -52 + sweep * 100;
+      ctx.globalAlpha = 0.5 * Math.sin(sweep * Math.PI);
+      poly('#ffffff', x, 6, x + 9, 6, x + 27, -46, x + 18, -46);
+      poly('#ffffff', x + 13, 6, x + 16, 6, x + 34, -46, x + 31, -46);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+  // snow banked against the foot, so it never looks like it floats or sinks
+  for (const [x, rx, ry] of [
+    [-25, 11, 5],
+    [-9, 12, 3.6],
+    [9, 13, 4.2],
+    [25, 10, 5],
+  ])
+    blob(o.x + x * k, o.y + 7, rx * k * grow, ry * k, SNOW);
+  // twinkles
+  for (const [x, y, phase] of [
+    [10, -34, 0],
+    [-19, -20, 1.3],
+    [23, -14, 2.2],
+  ]) {
+    const glow = Math.sin((o.t * 1.7 + phase + o.x) % 3.2) ** 9;
+    if (glow < 0.15) continue;
+    const r = 5 * glow,
+      X = o.x + x * k * side,
+      Y = o.y + y * k * grow;
+    ctx.globalAlpha = glow;
+    line('#ffffff', 1.3, X - r, Y, X + r, Y);
+    line('#ffffff', 1.3, X, Y - r * 1.4, X, Y + r * 1.4);
+    ctx.globalAlpha = 1;
+  }
+}
+// Splinters of broken ice: they tumble, land on the snow and melt away.
+export function splinter(o) {
+  ctx.save();
+  ctx.translate(o.x, o.y);
+  ctx.rotate(o.a);
+  ctx.globalAlpha = Math.min(1, o.life * 2.5);
+  const r = o.r;
+  poly('#8cc7d0', -r, r * 0.5, -r * 0.3, -r * 0.8, r, -r * 0.2, r * 0.4, r * 0.7);
+  poly('#e9f8f8', -r * 0.3, -r * 0.8, r, -r * 0.2, 0, r * 0.1);
   ctx.restore();
 }
 // Small gauge above the player while an engine is warm.

@@ -36,7 +36,7 @@ import {
   stamp,
   FLAKE,
   CLUMP,
-  SHARD,
+  splinter,
 } from './sprites.js';
 
 // The moon and the title hardly change, so they are painted once and reused.
@@ -183,6 +183,7 @@ export function draw() {
     ctx.restore();
   }
   for (const o of game.ice) iceBlock(o);
+  for (const o of game.splinters) splinter(o);
   for (const o of game.birds) penguin(o);
   heatGauge();
   for (const o of game.gold)
@@ -206,7 +207,7 @@ export function draw() {
       ctx.restore();
     }
   }
-  for (const o of chunks) stamp(o.ice ? SHARD : CLUMP, o.x, o.y, 1.4 + Math.sqrt(o.m) * 0.52);
+  for (const o of chunks) stamp(CLUMP, o.x, o.y, 1.4 + Math.sqrt(o.m) * 0.52);
   // cracks
   if (game.danger || dead) {
     const q = dead ? 1 : Math.min(1, game.danger / 5);

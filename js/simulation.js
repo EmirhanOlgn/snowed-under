@@ -384,6 +384,14 @@ export function step(dt) {
   for (const o of game.ice) {
     o.t += dt;
     o.hit = Math.max(0, o.hit - dt);
+    // its weight flattens the snow below, and it follows that snow slowly, so a passing heap
+    // never carries it along and it never hovers over a slope
+    const from = clamp(Math.round((o.x - 32 * scale) / cell), 0, COLS - 1),
+      to = clamp(Math.round((o.x + 32 * scale) / cell), 0, COLS - 1);
+    let ground = 0;
+    for (let i = from; i <= to; i++) ground += snow[i] / (to - from + 1);
+    for (let i = from; i <= to; i++) snow[i] += (ground - snow[i]) * Math.min(1, dt * 9);
+    o.y = o.y === undefined ? -ground : o.y + (-ground - o.y) * Math.min(1, dt * 3.5);
     if (truck && dig && Math.abs(o.x - bx) < 18 * scale) {
       p.stun = 0.7;
       p.v = -p.dir * 220;
@@ -395,6 +403,20 @@ export function step(dt) {
       say('Clang! The plow cannot cut ice. Use the shovel, or lift the blade over it.');
     }
   }
+  keep(game.splinters, (o) => {
+    o.life -= dt;
+    o.vy += GRAVITY * dt;
+    o.x += o.vx * dt;
+    o.y += o.vy * dt;
+    o.a += o.spin * dt;
+    if (o.x > 0 && o.x < boxW && o.vy > 0 && o.y > -heightAt(o.x) - 2) {
+      o.y = -heightAt(o.x) - 2;
+      o.vy *= -0.3;
+      o.vx *= 0.55;
+      o.spin *= 0.5;
+    }
+    return o.life > 0;
+  });
   // penguins walk across; pushing one off costs you
   keep(game.birds, (o) => {
     o.t += dt;
@@ -575,17 +597,25 @@ function chopIce() {
   o.hp--;
   o.hit = 0.2;
   p.swing = 0.25;
-  tone(1500 - o.hp * 250, 0.09, 0.09, 'triangle', 700);
-  hiss(3800, 0.12, 0.14);
-  const n = o.hp ? 3 : 12;
-  for (let i = 0; i < n; i++)
-    chunks.push({
-      x: o.x,
-      y: -heightAt(o.x) - 14,
-      vx: randRange(-170, 170),
-      vy: randRange(-260, -60),
-      m: 8,
-      ice: 1,
+  const last = !o.hp;
+  // a dull knock first, then a bright shatter
+  tone(last ? 1900 : 1250 - o.hp * 160, 0.08, 0.08, 'triangle', last ? 900 : 620);
+  hiss(last ? 5200 : 3400, last ? 0.4 : 0.1, last ? 0.2 : 0.12);
+  if (last)
+    [2637, 3136, 3520, 4186, 3729].forEach((f, i) =>
+      setTimeout(() => tone(f * randRange(0.97, 1.03), 0.22, 0.03, 'sine'), 30 + i * 45),
+    );
+  buzz(last ? 35 : 12);
+  for (let i = 0; i < (last ? 20 : 5); i++)
+    game.splinters.push({
+      x: o.x + randRange(-20, 20) * scale,
+      y: (o.y ?? 0) - randRange(4, 34) * scale,
+      vx: randRange(-1, 1) * (last ? 210 : 130),
+      vy: randRange(-300, -60),
+      a: randRange(0, TAU),
+      spin: randRange(-12, 12),
+      r: randRange(2.2, last ? 7.5 : 4) * (0.7 + 0.3 * scale),
+      life: randRange(0.9, 1.7),
     });
   if (o.hp) return;
   keep(game.ice, (q) => q !== o);

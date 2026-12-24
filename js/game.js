@@ -39,6 +39,7 @@ export function newGame(mode, level = reached()) {
     gold: [],
     balls: [],
     ice: [],
+    splinters: [],
     birds: [],
     lost: 0, // penguins pushed off
     heat: { blower: 0, plow: 0 },
