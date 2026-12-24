@@ -61,7 +61,7 @@ Then open http://localhost:8000.
 Bump the version in `index.html` so browsers do not mix old and new files:
 
 ```bash
-sed -i 's/?v=6/?v=7/g' index.html
+sed -i 's/?v=7/?v=8/g' index.html
 ```
 
 ## Code

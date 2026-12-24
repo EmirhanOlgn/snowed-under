@@ -1,5 +1,5 @@
 import { saltPrice, TOOLS, upgradeCost } from './config.js';
-import { $, formatClock } from './utils.js';
+import { $, formatClock, touchScreen } from './utils.js';
 import { game } from './state.js';
 import { LEVELS, levelRules, progress, reached, UNLOCK } from './levels.js';
 
@@ -37,9 +37,9 @@ export function renderTools() {
   renderTools.key = key;
   if (!$('tools').children.length)
     $('tools').innerHTML = items.map((i) => `<button id="t-${i[0]}" data-k="${i[0]}"></button>`).join('');
-  for (const [k, ad, alt, ok, on] of items) {
+  for (const [i, [k, ad, alt, ok, on]] of items.entries()) {
     const e = $('t-' + k);
-    e.innerHTML = `${ad}<small>${alt}</small>`;
+    e.innerHTML = `${ad}<small>${alt}</small><kbd aria-hidden="true">${i + 1}</kbd>`;
     e.className = (on ? 'on ' : '') + (ok ? '' : 'no');
   }
 }
@@ -50,7 +50,7 @@ const starRow = (n) => [1, 2, 3].map((i) => flake(i <= n)).join('');
 
 export function showPaused(paused) {
   $('pause').classList.toggle('off', paused);
-  $('pause').ariaLabel = $('pause').title = paused ? 'Resume' : 'Pause';
+  $('pause').ariaLabel = $('pause').title = (paused ? 'Resume' : 'Pause') + (touchScreen ? '' : ' (P)');
 }
 export function showSound(on) {
   $('snd').classList.toggle('off', !on);

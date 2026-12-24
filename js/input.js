@@ -1,7 +1,7 @@
 import { heightAt } from './snowpack.js';
 import { COLS, saltPrice, TOOLS, upgradeCost } from './config.js';
 import { $, touchScreen, rand, randRange } from './utils.js';
-import { game, snow, title, mouse, boxW, popups } from './state.js';
+import { game, snow, title, mouse, boxX, boxW, popups } from './state.js';
 import { isMuted, toggleMute, unlockAudio, hiss, tone } from './audio.js';
 import { measure } from './layout.js';
 import { shakeTitle } from './simulation.js';
@@ -107,7 +107,10 @@ const follow = (e) => {
   mouse.y = e.clientY;
 };
 addEventListener('pointermove', (e) => {
-  if (e.pointerType === 'mouse' || e.pointerId === finger) follow(e);
+  if (e.pointerType !== 'mouse') return e.pointerId === finger && follow(e);
+  // reaching for a button with the mouse should not drag the character along
+  if (!mouse.down && e.target.closest?.('#tools,#foot')) mouse.x = boxX + game.p.x;
+  else follow(e);
 });
 addEventListener('pointerdown', (e) => {
   if (e.button || e.target.closest('button,#end') || (finger !== null && e.pointerId !== finger)) return;
@@ -149,7 +152,9 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('keydown', (e) => {
-  const k = { 1: 'shovel', 2: 'blower', 3: 'plow', 4: 'up', 5: 'salt' }[e.key];
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; // holding a key must not keep buying
+  const digit = e.code.match(/^(?:Digit|Numpad)([1-5])$/)?.[1] ?? e.key,
+    k = { 1: 'shovel', 2: 'blower', 3: 'plow', 4: 'up', 5: 'salt' }[digit];
   if (k) useItem(k);
   if (e.key === 'p' || e.key === 'P') pause();
 });

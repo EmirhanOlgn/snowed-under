@@ -178,8 +178,33 @@ button:focus-visible {
   outline-offset: 1px;
 }
 #tools button {
+  position: relative;
   border: 1px solid var(--line);
   flex: 1 1 auto;
+}
+/* Shortcut keys, only where there is a mouse and most likely a keyboard. */
+#tools kbd {
+  display: none;
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  min-width: 18px;
+  padding: 1px 4px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  font:
+    600 11px/14px Figtree,
+    sans-serif;
+  text-align: center;
+  opacity: 0.55;
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 700px) {
+  #tools kbd {
+    display: block;
+  }
+  #tools button {
+    padding-right: 34px;
+  }
 }
 #tools small {
   display: block;
