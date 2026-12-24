@@ -14,6 +14,8 @@ export let cell = 4,
   scale = 1; // column width and sprite scale
 export let toolScale = 1; // keeps tool throughput in step with the box width
 export let widthRatio = 1; // box width relative to the full-size box
+// Above 1.5 the extra pixels cost far more than they show.
+export let pixelRatio = Math.min(globalThis.devicePixelRatio || 1, 1.5);
 export const snow = new Float32Array(COLS);
 export let floor = new Float32Array(1);
 export const title = { top: [], cap: [], x: 0, y: 0, w: 0 };
@@ -23,6 +25,9 @@ export const flakes = [],
   chunks = [],
   popups = [];
 
+export function setPixelRatio(r) {
+  pixelRatio = r;
+}
 export function setGame(next) {
   game = next;
 }

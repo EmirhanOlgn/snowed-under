@@ -13,6 +13,7 @@ import {
   boxY,
   boxW,
   scale,
+  pixelRatio,
 } from './state.js';
 
 const bg = $('bg'),
@@ -21,7 +22,7 @@ const bg = $('bg'),
 export function measure() {
   const ow = boxW;
   setScreen(innerWidth, innerHeight);
-  const d = Math.min(devicePixelRatio || 1, 2);
+  const d = pixelRatio;
   for (const e of [$('fx'), bg]) {
     e.width = screenW * d;
     e.height = screenH * d;

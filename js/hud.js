@@ -103,6 +103,6 @@ export function updateHud(dt) {
   $('box').style.transform =
     game.phase === 'dead'
       ? `translateY(${game.sag + game.fall * game.fall * 700}px) rotate(${game.fall * 5}deg)`
-      : `translateY(${game.sag}px)`;
-  $('foot').style.transform = `translateY(${Math.min(game.sag, 20)}px)`;
+      : `translateY(${game.sag.toFixed(1)}px)`;
+  $('foot').style.transform = `translateY(${Math.min(game.sag, 20).toFixed(1)}px)`;
 }

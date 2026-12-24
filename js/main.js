@@ -1,4 +1,4 @@
-import { game, boxX, snow, mouse, boxY, boxW } from './state.js';
+import { game, boxX, snow, mouse, boxY, boxW, pixelRatio, setPixelRatio } from './state.js';
 import { measure } from './layout.js';
 import { step } from './simulation.js';
 import { newGame } from './game.js';
@@ -6,22 +6,33 @@ import { draw } from './render.js';
 import { say, renderTools, updateHud } from './hud.js';
 import { updateSoundLabel } from './input.js';
 
-let last = 0,
-  acc = 0;
+const MAX_STEP = 1 / 50;
+let last = 0;
 function frame(t) {
-  const dt = Math.min(0.05, (t - last) / 1000 || 0);
+  const real = (t - last) / 1000 || 0,
+    dt = Math.min(0.05, real);
   last = t;
-  if (!game.paused) {
-    acc += dt;
-    while (acc >= 1 / 60) {
-      acc -= 1 / 60;
-      step(1 / 60);
-    }
-  }
+  // The simulation follows the display's own rhythm; only slow frames are split up.
+  if (!game.paused) for (let n = Math.ceil(dt / MAX_STEP), i = 0; i < n; i++) step(dt / n);
   draw();
   updateHud(dt);
+  tuneQuality(real);
   requestAnimationFrame(frame);
 }
+
+// Lowers the drawing resolution when the device cannot keep up.
+let average = 1 / 60,
+  slowFor = 0;
+function tuneQuality(real) {
+  if (real <= 0 || real > 0.25) return; // tab was in the background
+  average += (real - average) * 0.05;
+  slowFor = average > 1 / 45 ? slowFor + real : 0;
+  if (slowFor < 2 || pixelRatio <= 1) return;
+  slowFor = 0;
+  setPixelRatio(Math.max(1, pixelRatio - 0.5));
+  measure();
+}
+
 function start(d) {
   newGame('levels');
   measure();

@@ -1,12 +1,12 @@
-import { COLS, CAPACITY, REPOSE } from './config.js';
+import { COLS, CAPACITY, ICE, REPOSE } from './config.js';
 import { randRange, clamp } from './utils.js';
 import { game, cell, snow, floor, boxW, chunks } from './state.js';
 
 // The snow itself: a height field that piles up, slides and spills.
 export const heightAt = (x) => snow[clamp((x / cell) | 0, 0, COLS - 1)];
-export function deposit(x, m) {
+export function deposit(x, m, minSpread = 2) {
   // m is an area in px²
-  const s = Math.max(2, Math.round((Math.sqrt(m) * 0.5) / cell) + 1),
+  const s = Math.max(minSpread, Math.round((Math.sqrt(m) * 0.5) / cell) + 1),
     i0 = Math.round(x / cell);
   let sum = 0;
   for (let k = -s; k <= s; k++) sum += s + 1 - Math.abs(k);
@@ -97,6 +97,7 @@ export const totalLoad = () => {
   return (
     (m / COLS / CAPACITY) * (game.rules.wet || 1) +
     game.men.filter((o) => o.land).length * 0.07 +
+    game.ice.length * ICE.load +
     game.p.load / (boxW * CAPACITY)
   );
 };

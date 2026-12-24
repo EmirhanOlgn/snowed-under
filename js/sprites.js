@@ -1,6 +1,7 @@
 import { SHOVEL, SNOW, SHADE } from './config.js';
 import { $, TAU, rand, clamp } from './utils.js';
-import { game, scale, toolScale } from './state.js';
+import { game, scale, toolScale, boxW } from './state.js';
+import { heightAt } from './snowpack.js';
 import { aim, power } from './simulation.js';
 
 export const canvas = $('fx'),
@@ -313,4 +314,89 @@ export function star(x, y, r, a, col, w) {
       line(col, w * 0.7, s * r * 0.9, -r * 0.32, s * r * 0.55, 0, s * r * 0.9, r * 0.32);
   }
   ctx.restore();
+}
+
+// Pre-rendered dots: stamping an image is much cheaper than filling hundreds of arcs.
+function dot(color) {
+  const o = document.createElement('canvas');
+  o.width = o.height = 16;
+  const q = o.getContext('2d');
+  q.fillStyle = color;
+  q.arc(8, 8, 7.5, 0, TAU);
+  q.fill();
+  return o;
+}
+export const FLAKE = dot('#e6e4dd'),
+  CLUMP = dot('#f3f1eb'),
+  SHARD = dot('#a9dbe0');
+export const stamp = (img, x, y, r) => ctx.drawImage(img, x - r, y - r, r * 2, r * 2);
+
+export function penguin(o) {
+  ctx.save();
+  ctx.translate(o.x, o.y + 2);
+  const k = 0.8 + 0.2 * scale,
+    dir = o.pushed ? Math.sign(o.v) || o.dir : o.dir,
+    sway = o.off || o.pushed ? 0.35 : Math.sin(o.t * 9) * 0.12;
+  ctx.scale(dir * k, k);
+  ctx.rotate(sway);
+  blob(-5, -1, 6, 3, '#e8963a');
+  blob(6, -1, 6, 3, '#e8963a');
+  blob(0, -19, 13, 19, '#33363d');
+  blob(-4, -17, 8, 16, '#26282e');
+  blob(4, -15, 9, 14, '#f5f3ee');
+  blob(3, -32, 10, 9.5, '#33363d');
+  blob(7, -31, 5.5, 5.5, '#f5f3ee');
+  blob(8, -33, 1.7, o.pushed ? 2.8 : 2, '#1c1c1e');
+  poly('#e8963a', 11, -32, 20, -29, 11, -27);
+  line('#5fb3ab', 5, -8, -25, 1, -22, 9, -24);
+  const flap = o.pushed || o.off ? -1.1 + Math.sin(o.t * 40) * 0.5 : 0.25;
+  ctx.translate(-6, -22);
+  ctx.rotate(flap);
+  blob(-2, 7, 3.6, 10, '#1f2126');
+  ctx.restore();
+}
+export function iceBlock(o) {
+  const k = (0.75 + 0.25 * scale) * Math.min(1, 0.3 + o.t * 1.5);
+  ctx.save();
+  ctx.translate(o.x + (o.hit ? Math.sin(o.hit * 90) * 3 : 0), -heightAt(o.x) * 0.75 + 4);
+  ctx.scale(k, k);
+  poly('#7fc3cc', -25, 0, -21, -18, -10, -30, 4, -25, 15, -33, 24, -14, 26, 0);
+  poly('#a9dbe0', -21, -18, -10, -30, 4, -25, -4, -10, -17, -6);
+  poly('#cfeef0', 4, -25, 15, -33, 18, -20, 8, -13);
+  line('#e9fafa', 1.6, -17, -17, -10, -25);
+  if (o.hp < 3) line('#2f6b75', 2, -8, -28, -3, -17, -9, -9, -4, 0);
+  if (o.hp < 2) line('#2f6b75', 2, 15, -30, 9, -18, 14, -9, 8, 0);
+  ctx.restore();
+}
+// Small gauge above the player while an engine is warm.
+export function heatGauge() {
+  const heat = game.heat[game.tool] || 0;
+  if (heat < 0.12 && !game.stall) return;
+  const p = game.p,
+    w = 46,
+    y = p.y - (game.tool === 'plow' ? 104 : 84) * (0.78 + 0.22 * scale),
+    x = clamp(p.x, w / 2 + 2, boxW - w / 2 - 2) - w / 2;
+  roundRect(x - 2, y - 2, w + 4, 10, 5, '#141414cc');
+  roundRect(
+    x,
+    y,
+    w * Math.min(1, heat),
+    6,
+    3,
+    heat > 0.75 || game.stall ? '#ff6242' : heat > 0.45 ? '#f4c667' : '#7cc4bd',
+  );
+  if (!game.stall) return;
+  const t = performance.now() / 700;
+  for (let i = 0; i < 4; i++) {
+    const u = (t + i / 4) % 1;
+    ctx.globalAlpha = (1 - u) * 0.5;
+    blob(
+      p.x + p.dir * 18 + Math.sin(u * 7 + i) * 6,
+      p.y - 40 * scale - u * 46,
+      5 + u * 9,
+      5 + u * 9,
+      '#c9c7c0',
+    );
+  }
+  ctx.globalAlpha = 1;
 }

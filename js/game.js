@@ -6,7 +6,7 @@ import { levelGoal, levelRules, progress, reached } from './levels.js';
 import { say, renderTools, closeResult } from './hud.js';
 
 const MODES = { levels: 'Levels', endless: 'Endless', calm: 'Calm' };
-const ENDLESS = { gold: 14, men: 21, balls: 26, storm: 42 };
+const ENDLESS = { gold: 14, men: 24, balls: 28, storm: 42, ice: 17, birds: 19 };
 const CALM = { rate: 0.75, gold: 14, men: 21, storm: 42 };
 
 export function newGame(mode, level = reached()) {
@@ -38,6 +38,11 @@ export function newGame(mode, level = reached()) {
     men: [],
     gold: [],
     balls: [],
+    ice: [],
+    birds: [],
+    lost: 0, // penguins pushed off
+    heat: { blower: 0, plow: 0 },
+    stall: 0,
     p: { x: boxW * 0.5, v: 0, dir: -1, load: 0, step: 0, stun: 0, blink: 0, y: 0 },
     paused: false,
   });

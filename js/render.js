@@ -18,69 +18,126 @@ import {
   scale,
   chunks,
   popups,
+  pixelRatio,
 } from './state.js';
 import { aim } from './simulation.js';
-import { grain, blob, poly, line, player, snowman, star, ctx } from './sprites.js';
+import {
+  grain,
+  blob,
+  poly,
+  line,
+  player,
+  snowman,
+  star,
+  ctx,
+  penguin,
+  iceBlock,
+  heatGauge,
+  stamp,
+  FLAKE,
+  CLUMP,
+  SHARD,
+} from './sprites.js';
+
+// The moon and the title hardly change, so they are painted once and reused.
+const faces = {};
+function moonSprite(awake) {
+  const r = moon.r,
+    key = r + '/' + pixelRatio;
+  if (faces[awake]?.key === key) return faces[awake].image;
+  const size = r * 2.4,
+    image = document.createElement('canvas'),
+    q = image.getContext('2d');
+  image.width = image.height = Math.ceil(size * pixelRatio);
+  q.scale(pixelRatio, pixelRatio);
+  const dab = (x, y, rx, ry, color) => {
+    q.fillStyle = color;
+    q.beginPath();
+    q.ellipse(x, y, rx, ry, 0, 0, TAU);
+    q.fill();
+  };
+  q.save();
+  q.translate(size / 2, size / 2);
+  q.beginPath();
+  for (let i = 0; i <= 40; i++) {
+    const a = (i / 40) * TAU,
+      edge = r * (1 + 0.035 * Math.sin(a * 3 + 1) + 0.02 * Math.sin(a * 5));
+    q.lineTo(Math.cos(a) * edge, Math.sin(a) * edge);
+  }
+  q.fillStyle = '#e9e7e0';
+  q.fill();
+  q.save();
+  q.clip();
+  dab(-r * 0.45, r * 0.4, r * 0.95, r, '#d3d1ca');
+  dab(r * 0.15, -r * 0.05, r * 0.92, r * 0.9, '#e9e7e0');
+  dab(r * 0.5, -r * 0.5, r * 0.16, r * 0.13, '#d3d1ca');
+  q.fillStyle = grain;
+  q.fillRect(-r * 1.1, -r * 1.1, r * 2.2, r * 2.2);
+  q.restore();
+  for (const s of [-1, 1])
+    if (awake) dab(s * r * 0.3, -r * 0.02, r * 0.09, r * 0.14, '#3a3937');
+    else {
+      q.strokeStyle = '#8a8880';
+      q.lineWidth = 1.5;
+      q.beginPath();
+      q.arc(s * r * 0.3, -r * 0.05, r * 0.13, 0.2, 2.9);
+      q.stroke();
+    }
+  q.strokeStyle = '#8a8880';
+  q.lineWidth = 1.5;
+  q.beginPath();
+  if (awake) q.arc(0, r * 0.4, r * 0.12, 0, TAU);
+  else q.arc(0, r * 0.25, r * 0.16, 0.4, 2.7);
+  q.stroke();
+  q.restore();
+  faces[awake] = { key, image };
+  return image;
+}
+const titleImage = document.createElement('canvas');
+let titleKey = '',
+  titleAt = 0;
+function drawTitle(now) {
+  const w = title.w + 12,
+    h = title.fs * 2.1,
+    top = title.fs * 1.6,
+    key = title.font + w + pixelRatio;
+  if (key !== titleKey || now - titleAt > 160) {
+    titleKey = key;
+    titleAt = now;
+    const W = Math.ceil(w * pixelRatio),
+      H = Math.ceil(h * pixelRatio);
+    if (titleImage.width !== W || titleImage.height !== H) {
+      titleImage.width = W;
+      titleImage.height = H;
+    }
+    const q = titleImage.getContext('2d');
+    q.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    q.clearRect(0, 0, w, h);
+    q.font = title.font;
+    q.fillStyle = '#e9a084';
+    q.fillText(title.text, 6, top);
+    q.fillStyle = '#fffdf8';
+    title.top.forEach((t, i) => {
+      if (t === null) return;
+      const cap = title.cap[i];
+      q.fillRect(4 + i * 2 - 0.3, top + t - cap, 2.6, cap + 1.5);
+    });
+  }
+  ctx.drawImage(titleImage, title.x - 4, title.y - top, w, h);
+}
 
 export function draw() {
   ctx.clearRect(0, 0, screenW, screenH);
   const now = performance.now();
-  // moon
+  const face = moonSprite(moon.hit > 0),
+    half = face.width / pixelRatio / 2;
   ctx.save();
   ctx.translate(moon.x, moon.y);
   if (moon.hit) ctx.rotate(Math.sin(now / 40) * 0.12 * moon.hit);
-  const r = moon.r;
-  ctx.beginPath();
-  for (let i = 0; i <= 40; i++) {
-    const a = (i / 40) * TAU,
-      q = r * (1 + 0.035 * Math.sin(a * 3 + 1) + 0.02 * Math.sin(a * 5));
-    ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q);
-  }
-  ctx.fillStyle = '#e9e7e0';
-  ctx.fill();
-  ctx.save();
-  ctx.clip();
-  blob(-r * 0.45, r * 0.4, r * 0.95, r, '#d3d1ca');
-  blob(r * 0.15, -r * 0.05, r * 0.92, r * 0.9, '#e9e7e0');
-  blob(r * 0.5, -r * 0.5, r * 0.16, r * 0.13, '#d3d1ca');
-  ctx.fillStyle = grain;
-  ctx.fillRect(-r * 1.1, -r * 1.1, r * 2.2, r * 2.2);
+  ctx.drawImage(face, -half, -half, half * 2, half * 2);
   ctx.restore();
-  for (const s of [-1, 1])
-    if (moon.hit) blob(s * r * 0.3, -r * 0.02, r * 0.09, r * 0.14, '#3a3937');
-    else {
-      ctx.strokeStyle = '#8a8880';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(s * r * 0.3, -r * 0.05, r * 0.13, 0.2, 2.9);
-      ctx.stroke();
-    }
-  ctx.strokeStyle = '#8a8880';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  if (moon.hit) ctx.arc(0, r * 0.4, r * 0.12, 0, TAU);
-  else ctx.arc(0, r * 0.25, r * 0.16, 0.4, 2.7);
-  ctx.stroke();
-  ctx.restore();
-  // title and its snow cap
-  ctx.font = title.font;
-  ctx.fillStyle = '#e9a084';
-  ctx.fillText(title.text, title.x + 2, title.y);
-  ctx.fillStyle = '#fffdf8';
-  title.top.forEach((t, i) => {
-    if (t !== null) {
-      const h = title.cap[i];
-      ctx.fillRect(title.x + i * 2 - 0.3, title.y + t - h, 2.6, h + 1.5);
-    }
-  });
-  // snowflakes
-  ctx.fillStyle = '#e6e4dd';
-  ctx.beginPath();
-  for (const f of flakes) {
-    ctx.moveTo(f.x + f.r, f.y);
-    ctx.arc(f.x, f.y, f.r, 0, TAU);
-  }
-  ctx.fill();
+  drawTitle(now);
+  for (const f of flakes) stamp(FLAKE, f.x, f.y, f.r);
   ctx.save();
   const dead = game.phase === 'dead',
     jit = game.danger && !dead && !reducedMotion ? randRange(-1.5, 1.5) : 0;
@@ -104,13 +161,19 @@ export function draw() {
     ctx.fill();
     ctx.save();
     ctx.clip();
+    // shade the slopes that face away from the moon, grouped by steepness into a few fills
     ctx.fillStyle = '#9d9b94';
-    for (let i = 2; i < COLS - 2; i++) {
-      const s = (snow[i + 2] - snow[i - 2]) / (4 * cell);
-      if (s > 0.04) {
-        ctx.globalAlpha = Math.min(0.55, s * 0.6);
-        ctx.fillRect(i * cell - 0.5, -snow[i] - 3, cell + 1, snow[i] + 8);
+    for (let level = 1; level <= 5; level++) {
+      ctx.globalAlpha = level * 0.1;
+      ctx.beginPath();
+      let any = false;
+      for (let i = 2; i < COLS - 2; i++) {
+        const s = (snow[i + 2] - snow[i - 2]) / (4 * cell);
+        if (s <= 0.04 || Math.min(5, Math.ceil(s * 6)) !== level) continue;
+        ctx.rect(i * cell - 0.5, -snow[i] - 3, cell + 1, snow[i] + 8);
+        any = true;
       }
+      if (any) ctx.fill();
     }
     ctx.globalAlpha = 1;
     let hi = 20;
@@ -119,6 +182,9 @@ export function draw() {
     ctx.fillRect(0, -hi - 4, boxW, hi + 12);
     ctx.restore();
   }
+  for (const o of game.ice) iceBlock(o);
+  for (const o of game.birds) penguin(o);
+  heatGauge();
   for (const o of game.gold)
     if (o.life > 2 || now % 240 < 140) {
       blob(o.x, o.y, 17, 17, '#f4c66726');
@@ -140,13 +206,7 @@ export function draw() {
       ctx.restore();
     }
   }
-  for (const o of chunks) {
-    const q = 1.4 + Math.sqrt(o.m) * 0.52;
-    ctx.fillStyle = '#f3f1eb';
-    ctx.beginPath();
-    ctx.arc(o.x, o.y, q, 0, TAU);
-    ctx.fill();
-  }
+  for (const o of chunks) stamp(o.ice ? SHARD : CLUMP, o.x, o.y, 1.4 + Math.sqrt(o.m) * 0.52);
   // cracks
   if (game.danger || dead) {
     const q = dead ? 1 : Math.min(1, game.danger / 5);
@@ -178,7 +238,7 @@ export function draw() {
   ctx.font = '600 19px Figtree,sans-serif';
   for (const q of popups) {
     ctx.globalAlpha = 1 - q.t * q.t;
-    ctx.fillStyle = '#f4c667';
+    ctx.fillStyle = q.bad ? '#ff6242' : '#f4c667';
     ctx.fillText(q.s, q.x, q.y - q.t * 34);
   }
   ctx.globalAlpha = 1;
@@ -204,7 +264,5 @@ export function draw() {
   floor.forEach((h, i) => ctx.lineTo(i * 6, screenH - h));
   ctx.lineTo(screenW, screenH);
   ctx.fillStyle = '#d8d6cf';
-  ctx.fill();
-  ctx.fillStyle = grain;
   ctx.fill();
 }
