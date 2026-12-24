@@ -2,6 +2,8 @@
 
 A cozy 2D snow-shoveling game for the browser. Snow keeps piling up on the box. Shovel it, blow it or plow it over the edge before the box gives way.
 
+**Play it: https://snow.emir.ws**
+
 ## How to play
 
 - The character follows your cursor (or finger).
