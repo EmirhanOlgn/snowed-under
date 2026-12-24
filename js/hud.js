@@ -1,6 +1,7 @@
 import { saltPrice, TOOLS, upgradeCost } from './config.js';
 import { $, formatClock } from './utils.js';
 import { game } from './state.js';
+import { LEVELS, levelRules, progress, reached, UNLOCK } from './levels.js';
 
 let msg = '',
   shown = 0;
@@ -12,16 +13,24 @@ export function say(t) {
   }
 }
 
+export const locked = (tool) => game.mode === 'levels' && Math.max(game.level, reached()) < UNLOCK[tool];
+
 export function renderTools() {
   const items = Object.entries(TOOLS).map(([k, t]) => [
     k,
     t.name,
-    game.own[k] ? (game.tool === k ? 'Level ' + (game.up[k] + 1) : 'Select') : t.price + ' coins',
-    game.own[k] || game.money >= t.price,
+    game.own[k]
+      ? game.tool === k
+        ? 'Rank ' + (game.up[k] + 1)
+        : 'Select'
+      : locked(k)
+        ? 'From level ' + UNLOCK[k]
+        : t.price + ' coins',
+    game.own[k] || (!locked(k) && game.money >= t.price),
     game.tool === k,
   ]);
   const u = upgradeCost(game.tool, game.up[game.tool]);
-  items.push(['up', 'Upgrade', u ? u + ' coins' : 'Max level', u && game.money >= u]);
+  items.push(['up', 'Upgrade', u ? u + ' coins' : 'Max rank', u && game.money >= u]);
   items.push(['salt', 'Salt', saltPrice(game.saltUsed) + ' coins', game.money >= saltPrice(game.saltUsed)]);
   const key = JSON.stringify(items);
   if (key === renderTools.key) return;
@@ -35,8 +44,28 @@ export function renderTools() {
   }
 }
 
-export function showResult(text) {
+const flake = (on) =>
+  `<svg viewBox="0 0 20 20" class="${on ? 'won' : ''}" aria-hidden="true"><path d="M10 1v18M2.2 5.5l15.6 9M2.2 14.5l15.6-9M7 2l3 3 3-3M7 18l3-3 3 3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+const starRow = (n) => [1, 2, 3].map((i) => flake(i <= n)).join('');
+
+export function showResult(title, text, button, stars = 0) {
+  $('endTitle').textContent = title;
   $('sum').textContent = text;
+  $('again').textContent = button;
+  $('stars').innerHTML = stars ? starRow(stars) : '';
+  $('levels').hidden = game.mode !== 'levels';
+  $('grid').innerHTML = '';
+}
+export function showLevels() {
+  showResult('Levels', 'Keep the load low to earn three flakes.', 'Close');
+  $('levels').hidden = true;
+  const count = Math.max(LEVELS.length, reached());
+  $('grid').innerHTML = Array.from({ length: count }, (_, i) => {
+    const n = i + 1,
+      open = n <= reached();
+    return `<button data-level="${n}" ${open ? '' : 'disabled'} aria-label="Level ${n}, ${levelRules(n).name}"><b>${n}</b><span>${starRow(progress.stars[i] || 0)}</span></button>`;
+  }).join('');
+  $('end').hidden = false;
 }
 export function openResult() {
   if ($('end').hidden) {
@@ -60,10 +89,16 @@ export function updateHud(dt) {
   }
   const L = Math.min(game.load || 0, game.phase === 'dead' ? 0 : 9);
   $('load').firstElementChild.style.width = Math.min(100, L * 100) + '%';
-  $('load').className = L > 0.8 && game.mode !== 'calm' ? 'bad' : '';
+  $('load').className = L > 0.8 && game.mode !== 'calm' ? 'bar bad' : 'bar';
   const q = 'Load ' + Math.round(L * 100) + '%';
   if ($('pct').textContent !== q) $('pct').textContent = q;
-  const k = formatClock(game.t);
+  if (game.goal) {
+    const done = Math.min(100, Math.floor((game.out / game.goal) * 100));
+    $('goal').firstElementChild.style.width = done + '%';
+    const text = 'Goal ' + done + '%';
+    if ($('goalPct').textContent !== text) $('goalPct').textContent = text;
+  }
+  const k = (game.level ? `Level ${game.level} · ` : '') + formatClock(game.t);
   if ($('time').textContent !== k) $('time').textContent = k;
   $('box').style.transform =
     game.phase === 'dead'

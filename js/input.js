@@ -6,10 +6,11 @@ import { isMuted, toggleMute, unlockAudio, hiss, tone } from './audio.js';
 import { measure } from './layout.js';
 import { shakeTitle } from './simulation.js';
 import { newGame } from './game.js';
-import { say, renderTools } from './hud.js';
+import { closeResult, locked, say, renderTools, showLevels } from './hud.js';
+import { saveProgress, UNLOCK } from './levels.js';
 
 export function useItem(k) {
-  if (game.phase === 'dead' || game.paused) return;
+  if (!['ready', 'run'].includes(game.phase) || game.paused) return;
   const buy = (n) => {
     if (game.money < n) {
       say(`You need ${n - game.money} more coins. Clear snow off the edges to earn them.`);
@@ -40,16 +41,19 @@ export function useItem(k) {
       say('The salt melted almost half of the snow.');
       hiss(3200, 0.6, 0.08);
     }
+  } else if (!game.own[k] && locked(k)) {
+    say(`The ${TOOLS[k].name.toLowerCase()} goes on sale at level ${UNLOCK[k]}.`);
   } else if (game.own[k] || buy(TOOLS[k].price)) {
     if (!game.own[k])
       say(
         k === 'plow'
           ? 'Plow ready. Hold to lower the blade and push snow over the edge.'
-          : 'Blower ready. Hold to blast snow toward the cursor.',
+          : 'Blower ready. Hold it near the snow. It always throws past the edge on the cursor side.',
       );
     game.own[k] = 1;
     game.tool = k;
   }
+  saveProgress(game);
   renderTools();
 }
 $('tools').addEventListener('click', (e) => {
@@ -60,17 +64,37 @@ $('tools').addEventListener('click', (e) => {
   }
 });
 $('mode').onclick = () => {
-  newGame(game.mode === 'calm' ? 'storm' : 'calm');
-  if (game.mode === 'calm') say('Calm mode: the box never breaks. Shovel as long as you like.');
+  saveProgress(game);
+  newGame({ levels: 'endless', endless: 'calm', calm: 'levels' }[game.mode]);
 };
-$('again').onclick = () => newGame(game.mode);
+// The panel button means next level, try again or close, depending on what the panel shows.
+$('again').onclick = () => {
+  if ($('grid').children.length && ['ready', 'run'].includes(game.phase)) {
+    closeResult();
+    if (game.paused) pause();
+    return;
+  }
+  newGame(game.mode, game.level + (game.phase === 'won' ? 1 : 0));
+};
+$('levels').onclick = showLevels;
+$('time').onclick = () => {
+  if (game.phase === 'dead' || game.phase === 'won') return;
+  if (!game.paused) pause();
+  showLevels();
+};
+$('grid').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  saveProgress(game);
+  newGame('levels', +b.dataset.level);
+};
 $('snd').onclick = () => {
   toggleMute();
   updateSoundLabel();
 };
 export const updateSoundLabel = () => ($('snd').textContent = isMuted() ? 'Sound off' : 'Sound on');
 function pause() {
-  if (game.phase === 'dead') return;
+  if (game.phase === 'dead' || game.phase === 'won') return;
   game.paused = !game.paused;
   mouse.down = false;
   $('pause').textContent = game.paused ? 'Resume' : 'Pause';

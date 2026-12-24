@@ -13,6 +13,7 @@ export let boxX = 0,
 export let cell = 4,
   scale = 1; // column width and sprite scale
 export let toolScale = 1; // keeps tool throughput in step with the box width
+export let widthRatio = 1; // box width relative to the full-size box
 export const snow = new Float32Array(COLS);
 export let floor = new Float32Array(1);
 export const title = { top: [], cap: [], x: 0, y: 0, w: 0 };
@@ -36,7 +37,8 @@ export function setBox(r) {
   boxH = r.height;
   cell = boxW / COLS;
   scale = clamp(boxW / 860, 0.55, 1);
-  toolScale = clamp(boxW / 860, 0.38, 1);
+  widthRatio = boxW / 860;
+  toolScale = clamp(widthRatio, 0.38, 1);
 }
 export function resetFloor(n) {
   floor = new Float32Array(n).fill(12);

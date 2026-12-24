@@ -11,7 +11,16 @@ A cozy 2D snow-shoveling game for the browser. Snow keeps piling up on the box. 
 - Snow that goes over the edge earns coins. Spend them on a snow blower, a snow plow, upgrades and salt.
 - Past 100% load the box starts to crack. You have 5 seconds to lighten it.
 - Watch out for blizzards, giant snowballs and parachuting snowmen. Try throwing snow at the moon.
-- **Calm** mode has no game over.
+
+### Levels
+
+Clear enough snow to fill the goal bar. Every level adds something new: golden flakes, snowmen, wind, blizzards, giant snowballs, wet snow. After level 12, deep winter keeps getting harder.
+
+- Keep the peak load low to earn up to three flakes per level.
+- The snow blower goes on sale at level 3, the snow plow at level 5. Each tool has 8 ranks.
+- Coins, tools and flakes are saved in your browser. If the box breaks you keep your coins.
+
+**Endless** mode starts from scratch and only gets faster. **Calm** mode has no game over.
 
 | Key | Action |
 | --- | --- |
@@ -30,11 +39,20 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000.
 
+## Release
+
+Bump the version in `index.html` so browsers do not mix old and new files:
+
+```bash
+sed -i 's/?v=2/?v=3/g' index.html
+```
+
 ## Code
 
 | File | What it does |
 | --- | --- |
 | `js/main.js` | Startup and the fixed-step game loop |
+| `js/levels.js` | Level list, unlocks and saved progress |
 | `js/config.js` | Tools, prices and difficulty tuning |
 | `js/state.js` | Shared game state |
 | `js/game.js` | Starts a new run |

@@ -1,17 +1,32 @@
 import { COLS } from './config.js';
 import { $ } from './utils.js';
 import { snow, setGame, boxW, chunks, popups } from './state.js';
+import { measure } from './layout.js';
+import { levelGoal, levelRules, progress, reached } from './levels.js';
 import { say, renderTools, closeResult } from './hud.js';
 
-export function newGame(mode) {
+const MODES = { levels: 'Levels', endless: 'Endless', calm: 'Calm' };
+const ENDLESS = { gold: 14, men: 21, balls: 26, storm: 42 };
+const CALM = { rate: 0.75, gold: 14, men: 21, storm: 42 };
+
+export function newGame(mode, level = reached()) {
+  const campaign = mode === 'levels',
+    rules = campaign ? levelRules(level) : mode === 'calm' ? CALM : ENDLESS;
+  $('goalRow').hidden = !campaign;
+  measure();
   setGame({
     mode,
+    level: campaign ? level : 0,
+    rules,
+    goal: campaign ? levelGoal(rules) : 0,
+    peak: 0,
+    next: {}, // seconds until the next flake, snowman, snowball and storm
     phase: 'ready',
     t: 0,
-    money: 0,
-    tool: 'shovel',
-    own: { shovel: 1 },
-    up: { shovel: 0, blower: 0, plow: 0 },
+    money: campaign ? progress.money : 0,
+    tool: campaign ? progress.tool : 'shovel',
+    own: campaign ? { ...progress.own } : { shovel: 1 },
+    up: campaign ? { ...progress.up } : { shovel: 0, blower: 0, plow: 0 },
     out: 0,
     saltUsed: 0,
     sag: 0,
@@ -19,11 +34,7 @@ export function newGame(mode) {
     danger: 0,
     fall: 0,
     storm: 0,
-    nextStorm: 32,
     wind: 0,
-    nextMan: 24,
-    nextGold: 9,
-    nextBall: 55,
     men: [],
     gold: [],
     balls: [],
@@ -41,8 +52,14 @@ export function newGame(mode) {
       15 * Math.exp(-(((u - 0.26) / 0.014) ** 2));
   }
   closeResult();
-  $('mode').textContent = 'Mode: ' + (mode === 'calm' ? 'Calm' : 'Storm');
+  $('mode').textContent = 'Mode: ' + MODES[mode];
   $('pause').textContent = 'Pause';
-  say('Hold to shovel. Point past the edge and let go to throw the snow there.');
+  say(
+    campaign
+      ? `${rules.name}. ${rules.hint}`
+      : mode === 'calm'
+        ? 'Calm mode: the box never breaks. Shovel as long as you like.'
+        : 'Endless mode: the snow only gets faster. How long can you last?',
+  );
   renderTools();
 }

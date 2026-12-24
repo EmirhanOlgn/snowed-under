@@ -1,4 +1,4 @@
-import { COLS, GRAVITY, SNOWFALL, SNOW_PER_COIN, TOOLS, snowfall } from './config.js';
+import { BLADE, BLOWER_INTAKE, COLS, GRAVITY, SHOVEL, SNOW_PER_COIN, TOOLS, snowfall } from './config.js';
 import { TAU, rand, randRange, clamp, store, keep, formatClock, formatWeight } from './utils.js';
 import {
   game,
@@ -15,14 +15,36 @@ import {
   boxW,
   scale,
   toolScale,
+  widthRatio,
   chunks,
   popups,
 } from './state.js';
 import { hiss, tone } from './audio.js';
-import { floorAt, heightAt, deposit, spill, relax, totalLoad, depositFloor } from './snowpack.js';
+import {
+  floorAt,
+  heightAt,
+  deposit,
+  spill,
+  pushHeap,
+  setWall,
+  relax,
+  totalLoad,
+  depositFloor,
+} from './snowpack.js';
+import { progress, saveProgress, STAR_LOAD, starsFor } from './levels.js';
 import { say, showResult, openResult } from './hud.js';
 
+// The blower throws just past the edge on the cursor's side; the cursor's height sets the arc.
+function aimBlower(px, py) {
+  const right = mouse.x - boxX === px ? game.p.dir > 0 : mouse.x - boxX > px,
+    top = clamp(boxY + game.sag - mouse.y, 120, 460),
+    rise = Math.max(40, top + py),
+    vy = -Math.sqrt(2 * GRAVITY * rise),
+    T = -vy / GRAVITY + Math.sqrt((2 * (rise - py)) / GRAVITY);
+  return [((right ? boxW + 60 : -60) - px) / T - game.wind * 0.15, vy];
+}
 export function aim(px, py) {
+  if (game.tool === 'blower') return aimBlower(px, py);
   // launch velocity toward the cursor
   const tx = mouse.x - boxX - px,
     ty = mouse.y - boxY - game.sag - py,
@@ -30,7 +52,7 @@ export function aim(px, py) {
   let vx = tx / T,
     vy = (ty - 0.5 * GRAVITY * T * T) / T;
   const v = Math.hypot(vx, vy),
-    m = 1050;
+    m = SHOVEL.reach * Math.sqrt(toolScale) * (1 + game.up.shovel * 0.08);
   return v > m ? [(vx * m) / v, (vy * m) / v] : [vx, vy];
 }
 function throwSnow(m, n, px, py, sp) {
@@ -72,7 +94,16 @@ function pay(n, x, y, label) {
   tone(880, 0.09, 0.05, 'triangle');
   setTimeout(() => tone(1320, 0.13, 0.05, 'triangle'), 70);
 }
-export const power = () => 1 + game.up[game.tool] * 0.35;
+// Snow that left the box counts toward the goal and pays coins.
+function earn(area) {
+  const m = area / widthRatio;
+  game.out += m;
+  game.cash = (game.cash || 0) + m / SNOW_PER_COIN;
+  const n = Math.floor(game.cash);
+  game.cash -= n;
+  game.money += n;
+}
+export const power = () => 1 + game.up[game.tool] * 0.25;
 
 export function step(dt) {
   const p = game.p,
@@ -80,36 +111,37 @@ export function step(dt) {
     dead = game.phase === 'dead';
   if (run) game.t += dt;
   // weather
-  let rate = game.mode === 'calm' ? SNOWFALL.calm : snowfall(game.t);
+  const R = game.rules,
+    due = (key, every) => every && (game.next[key] = (game.next[key] ?? every * 0.6) - dt) <= 0;
+  let rate = game.mode === 'endless' ? snowfall(game.t) : R.rate * (1 + game.t / 150);
   if (run) {
-    game.nextStorm -= dt;
-    if (game.nextStorm <= 0 && game.storm <= 0) {
-      game.storm = 11;
-      game.nextStorm = 42;
-      game.gust = rand() < 0.5 ? -1 : 1;
-      say('Blizzard incoming! The wind will pile snow to one side.');
-      hiss(420, 1.6, 0.14);
-    }
     if (game.storm > 0) {
       game.storm -= dt;
       rate *= 2;
       if (game.storm <= 0) say('The blizzard has passed. Catch your breath and clear the drifts.');
+    } else if (due('storm', R.storm)) {
+      game.storm = 9;
+      game.next.storm = R.storm;
+      game.gust = rand() < 0.5 ? -1 : 1;
+      say('Blizzard incoming! The wind will pile snow to one side.');
+      hiss(420, 1.6, 0.14);
     }
-    if ((game.nextGold -= dt) <= 0) {
-      game.nextGold = randRange(11, 17);
+    if (due('gold', R.gold)) {
+      game.next.gold = R.gold * randRange(0.8, 1.25);
       game.gold.push({ x: randRange(0.08, 0.92) * boxW, y: -boxY - 20, a: 0, life: 7 });
     }
-    if ((game.nextMan -= dt) <= 0) {
-      game.nextMan = randRange(17, 25);
-      if (game.men.length < 3) {
+    if (due('men', R.men)) {
+      game.next.men = R.men * randRange(0.8, 1.2);
+      if (game.men.length < (R.men < 10 ? 5 : 3)) {
         game.men.push({ x: randRange(0.15, 0.85) * boxW, y: -boxY - 40, v: 0, land: 0, t: 0 });
         say('A snowman is dropping in. Hold and push him off the edge!');
       }
     }
-    if (game.mode !== 'calm' && (game.nextBall -= dt) <= 0) {
-      game.nextBall = Math.max(10, 24 - game.t / 25);
+    if (due('balls', R.balls)) {
+      game.next.balls =
+        R.balls * randRange(0.8, 1.2) * (game.mode === 'endless' ? Math.max(0.45, 1 - game.t / 600) : 1);
       game.balls.push({
-        x: clamp(p.x + randRange(-160, 160), 40, boxW - 40),
+        x: clamp(p.x + randRange(-160, 160) * toolScale, 40, boxW - 40),
         y: -boxY - 60,
         vy: 0,
         wait: 1.6,
@@ -117,8 +149,8 @@ export function step(dt) {
       });
     }
   }
-  game.wind +=
-    ((game.storm > 0 ? game.gust * 150 : Math.sin(performance.now() / 5000) * 22) - game.wind) * dt * 1.5;
+  const breeze = Math.sin(performance.now() / 5000) * 22 + (R.wind || 0) * (game.level % 2 ? -1 : 1);
+  game.wind += ((game.storm > 0 ? game.gust * 150 : breeze) - game.wind) * dt * 1.5;
   const fm = 13 * Math.max(1, rate * 0.8);
   game.acc = (game.acc || 0) + ((rate * screenW) / fm) * dt;
   while (game.acc > 1) {
@@ -181,14 +213,20 @@ export function step(dt) {
   const T = TOOLS[game.tool],
     truck = game.tool === 'plow',
     lx = mouse.x - boxX,
-    dig = mouse.down && !p.stun && !dead,
+    blower = game.tool === 'blower',
+    shovel = game.tool === 'shovel';
+  p.rest = Math.max(0, (p.rest || 0) - dt);
+  const dig = mouse.down && !p.stun && !dead && !(shovel && p.rest),
     h = heightAt(p.x);
   const d = lx - p.x;
   if (Math.abs(d) > 10) p.dir = Math.sign(d);
-  const capn = 820 * toolScale * power(),
-    full = game.tool === 'shovel' && p.load >= capn;
+  const capn = SHOVEL.load * toolScale * power(),
+    full = shovel && p.load >= capn;
   const slow =
-    (1 / (1 + Math.max(0, h - (truck ? 14 : 5)) / 38)) * (full ? 0.6 : 1) * (dig && !truck ? 0.85 : 1);
+    (1 / (1 + Math.max(0, h - (truck ? 14 : 5)) / 38)) *
+    (full ? 0.6 : 1) *
+    (dig && !truck ? (blower ? 0.6 : 0.85) : 1) *
+    (dig && truck ? 1 / (1 + (p.heap || 0) / (4500 * toolScale * power())) : 1);
   const want =
     dead || p.stun
       ? 0
@@ -205,41 +243,38 @@ export function step(dt) {
   const reach = (truck ? 46 : 30) * (0.7 + 0.3 * scale),
     bx = p.x + p.dir * reach;
   p.dig = dig;
+  setWall(-1);
   if (dig) {
-    const a = clamp(Math.round((p.x + p.dir * (truck ? 14 : 4)) / cell), 0, COLS - 1),
-      z = clamp(Math.round(bx / cell), 0, COLS - 1);
+    const a = clamp(Math.round((p.x + p.dir * (truck ? 14 : 2)) / cell), 0, COLS - 1),
+      blade = Math.round(bx / cell),
+      z = clamp(blade, 0, COLS - 1);
+    // how much snow the tool can take in during this step
+    let room = Infinity;
+    if (shovel) room = Math.min(SHOVEL.scoop * toolScale * power() * dt, capn - p.load);
+    if (blower) room = BLOWER_INTAKE * toolScale * power() * dt;
     let got = 0;
-    const deep = (truck ? 30 : 20) * power() * (0.6 + 0.4 * scale),
-      lim = game.tool === 'blower' ? 1700 * toolScale * power() * dt : 1e9;
     for (let i = a; p.dir > 0 ? i <= z : i >= z; i += p.dir) {
-      const q = Math.min(snow[i], deep * (truck ? 0.5 : 0.25), (lim - got) / cell);
-      if (q > 0) {
-        snow[i] -= q;
-        got += q * cell;
-      }
+      const q = Math.min(snow[i], truck ? 25 : 6 * power(), (room - got) / cell);
+      if (q <= 0) continue;
+      snow[i] -= q;
+      got += q * cell;
     }
-    if (game.tool === 'shovel') {
-      const l = Math.min(got, capn - p.load);
-      p.load += l;
-      got -= l;
-    }
-    if (game.tool === 'blower') {
-      p.load += got;
-      got = 0;
-      while (p.load > 38) {
-        p.load -= 38;
-        throwSnow(38, 1, p.x + p.dir * 14, p.y - 40 * scale, 45);
-      }
-    }
-    if (got > 0) {
-      let off = 0;
-      const n = truck ? 10 : 6;
-      for (let j = 1; j <= n; j++) {
-        const i = Math.round(bx / cell) + p.dir * j;
-        if (i < 0 || i >= COLS) off += got / n;
-        else snow[i] += got / n / cell;
-      }
-      if (off) spill(p.dir > 0 ? 1 : 0, off, truck ? 130 : 70);
+    if (truck) {
+      const { off, over } = pushHeap(
+        blade + p.dir,
+        p.dir,
+        got,
+        (BLADE.height + BLADE.perLevel * game.up.plow) * Math.sqrt(toolScale),
+      );
+      if (off) spill(p.dir > 0 ? 1 : 0, off, 130);
+      if (over) deposit(clamp(p.x - p.dir * 44 * scale, 0, boxW), over); // spills over and stays behind
+      setWall(p.dir > 0 ? blade : blade - 1);
+      p.heap = 0;
+      for (let j = 1; j < 24; j++) p.heap += (snow[blade + p.dir * j] || 0) * cell;
+    } else p.load += got;
+    while (blower && p.load > 38) {
+      p.load -= 38;
+      throwSnow(38, 1, p.x + p.dir * 14, p.y - 40 * scale, 22);
     }
     game.hz = (game.hz || 0) - dt;
     if (game.hz <= 0 && (Math.abs(p.v) > 40 || game.tool === 'blower')) {
@@ -252,6 +287,7 @@ export function step(dt) {
     if (!dead) {
       throwSnow(m, Math.max(3, Math.round(m / 42)), p.x + p.dir * 16, p.y - 26, 38);
       p.swing = 0.25;
+      if (shovel) p.rest = SHOVEL.rest;
       hiss(1200, 0.22, 0.12);
     }
   }
@@ -370,24 +406,16 @@ export function step(dt) {
       deposit(o.x, o.m);
       continue;
     }
-    if (!o.gone && o.y > 24 && (o.x < 0 || o.x > boxW)) {
+    const offScreen = gx < -60 || gx > screenW + 60;
+    if (!o.gone && (o.x < 0 || o.x > boxW) && (o.y > 24 || offScreen)) {
       o.gone = 1;
-      if (run) {
-        game.out += o.m;
-        game.cash = (game.cash || 0) + o.m / (SNOW_PER_COIN * toolScale);
-        if (game.cash >= 1) {
-          const n = game.cash | 0;
-          game.cash -= n;
-          game.money += n;
-          game.bump = 0.15;
-        }
-      }
+      if (run) earn(o.m);
     }
     if (gy > screenH - floorAt(gx)) {
       depositFloor(gx, o.m * 0.5);
       continue;
     }
-    if (gx < -60 || gx > screenW + 60) continue;
+    if (offScreen) continue;
     chunks[k++] = o;
   }
   chunks.length = k;
@@ -400,6 +428,8 @@ export function step(dt) {
   const L = (game.load = totalLoad());
   game.sagV += ((L * 17 - game.sag) * 70 - game.sagV * 9) * dt;
   game.sag += game.sagV * dt;
+  if (run) game.peak = Math.max(game.peak, L);
+  if (run && game.goal && game.out >= game.goal) return winLevel();
   if (run && game.mode !== 'calm') {
     if (L >= 1) {
       if (!game.danger) {
@@ -414,6 +444,7 @@ export function step(dt) {
     game.fall += dt;
     if (game.fall > 1.3) openResult();
   }
+  if (game.phase === 'won' && (game.fall += dt) > 0.9) openResult();
 }
 function collapse() {
   game.phase = 'dead';
@@ -431,11 +462,44 @@ function collapse() {
     });
   }
   snow.fill(0);
-  const best = Math.max(+store.get('snowed-under:best') || 0, game.t),
-    rec = game.t >= best;
+  const cleared = `You lasted ${formatClock(game.t)} and cleared ${formatWeight(game.out)} of snow. `;
+  if (game.mode === 'levels') {
+    saveProgress(game);
+    const left = Math.max(1, Math.round((1 - game.out / game.goal) * 100));
+    return showResult(
+      'The box gave way',
+      `You were ${left}% short of the goal. You keep your coins, so upgrade and try again.`,
+      'Try again',
+    );
+  }
+  const best = Math.max(+store.get('snowed-under:best') || 0, game.t);
   store.set('snowed-under:best', best);
   showResult(
-    `You lasted ${formatClock(game.t)} and cleared ${formatWeight(game.out)} of snow. ` +
-      (rec ? 'A new personal best!' : `Your best is ${formatClock(best)}.`),
+    'The box gave way',
+    cleared + (game.t >= best ? 'A new personal best!' : `Your best is ${formatClock(best)}.`),
+    'Play again',
+  );
+}
+function winLevel() {
+  const stars = starsFor(game.peak),
+    before = progress.stars[game.level - 1] || 0,
+    bonus = Math.max(0, stars - before) * 15 + (before ? 0 : 20 + game.level * 10);
+  game.phase = 'won';
+  game.danger = 0;
+  mouse.down = false;
+  game.p.load = 0;
+  progress.stars[game.level - 1] = Math.max(before, stars);
+  game.money += bonus;
+  saveProgress(game);
+  [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.25, 0.07, 'triangle'), i * 110));
+  const tips = { 2: ' The snow blower is now in the shop.', 4: ' The snow plow is now in the shop.' };
+  showResult(
+    `Level ${game.level} clear`,
+    `Peak load ${Math.round(game.peak * 100)}%.` +
+      (stars < 3 ? ` Stay under ${STAR_LOAD[stars - 1] * 100}% for ${stars + 1} stars.` : ' Spotless work!') +
+      (bonus ? ` Bonus: ${bonus} coins.` : '') +
+      ((!before && tips[game.level]) || ''),
+    'Next level',
+    stars,
   );
 }

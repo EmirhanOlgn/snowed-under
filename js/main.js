@@ -23,16 +23,17 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 function start(d) {
-  newGame('storm');
+  newGame('levels');
   measure();
   game.p.x = boxW * 0.5;
   mouse.x = boxX + boxW * 0.42;
   mouse.y = boxY - 60;
   updateSoundLabel();
-  if (d && d.v === 2) {
-    newGame(d.mode);
+  if (d && d.v === 3) {
+    newGame(d.mode, d.level || undefined);
     Object.assign(game, {
       t: d.t,
+      peak: d.peak,
       money: d.money,
       own: d.own,
       up: d.up,
@@ -46,10 +47,12 @@ function start(d) {
     measure();
   }
   window.claude?.hot?.snapshot?.(() =>
-    game.phase === 'dead'
+    game.phase === 'dead' || game.phase === 'won'
       ? {}
       : {
-          v: 2,
+          v: 3,
+          level: game.level,
+          peak: game.peak,
           mode: game.mode,
           t: game.t,
           money: game.money,

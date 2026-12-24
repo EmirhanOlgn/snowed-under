@@ -184,7 +184,7 @@ export function draw() {
   ctx.globalAlpha = 1;
   ctx.textAlign = 'left';
   // throw preview
-  if (!dead && game.tool !== 'plow' && game.p.load > 60 && mouse.down) {
+  if (!dead && game.tool !== 'plow' && (game.tool === 'blower' || game.p.load > 60) && mouse.down) {
     const p = game.p,
       [vx, vy] = aim(p.x, p.y - 26);
     ctx.fillStyle = '#e9a084';

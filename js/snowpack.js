@@ -1,4 +1,4 @@
-import { COLS, CAPACITY } from './config.js';
+import { COLS, CAPACITY, REPOSE } from './config.js';
 import { randRange, clamp } from './utils.js';
 import { game, cell, snow, floor, boxW, chunks } from './state.js';
 
@@ -29,20 +29,22 @@ export function spill(side, m, v = 40) {
     });
   }
 }
+// The plow blade holds snow back: nothing slides between columns `wall` and `wall + 1`.
+let wall = -1;
+export const setWall = (i) => (wall = i);
+
+// Wide strides let big piles avalanche quickly, the last passes smooth the surface.
+const STRIDES = [9, 5, 3, 2, 1, 1, 1];
 export function relax() {
-  const lim = cell * 0.85;
-  for (let k = 0; k < 3; k++) {
-    for (let i = 0; i < COLS - 1; i++) {
-      const d = snow[i] - snow[i + 1];
-      if (d > lim) {
-        const f = (d - lim) * 0.24;
-        snow[i] -= f;
-        snow[i + 1] += f;
-      } else if (d < -lim) {
-        const f = (-d - lim) * 0.24;
-        snow[i] += f;
-        snow[i + 1] -= f;
-      }
+  for (const s of STRIDES) {
+    const lim = cell * REPOSE * s;
+    for (let i = 0; i < COLS - s; i++) {
+      if (wall >= i && wall < i + s) continue;
+      const d = snow[i] - snow[i + s];
+      if (Math.abs(d) <= lim) continue;
+      const f = (d - Math.sign(d) * lim) * 0.23;
+      snow[i] -= f;
+      snow[i + s] += f;
     }
   }
   for (const [s, i] of [
@@ -64,10 +66,39 @@ export function relax() {
   }
   for (let i = 0; i < floor.length; i++) if (floor[i] > 14) floor[i] -= (floor[i] - 14) * 0.0007;
 }
+// Pushes snow in front of a blade. Grains roll down the heap, so it grows as a wedge. Returns what
+// fell off the edge and what was too much for a blade of the given height.
+export function pushHeap(from, dir, area, height) {
+  let off = 0,
+    over = 0;
+  const grain = cell * 1.5,
+    lim = cell * REPOSE;
+  for (; area > 0; area -= grain) {
+    const q = Math.min(area, grain);
+    let i = from;
+    if (i >= 0 && i < COLS && snow[i] >= height) {
+      over += q;
+      continue;
+    }
+    while (
+      i >= 0 &&
+      i < COLS &&
+      (i + dir < 0 || i + dir >= COLS ? snow[i] > 6 : snow[i] - snow[i + dir] > lim)
+    )
+      i += dir;
+    if (i < 0 || i >= COLS) off += q;
+    else snow[i] += q / cell;
+  }
+  return { off, over };
+}
 export const totalLoad = () => {
   let m = 0;
   for (const h of snow) m += h;
-  return m / COLS / CAPACITY + game.men.filter((o) => o.land).length * 0.07 + game.p.load / (boxW * CAPACITY);
+  return (
+    (m / COLS / CAPACITY) * (game.rules.wet || 1) +
+    game.men.filter((o) => o.land).length * 0.07 +
+    game.p.load / (boxW * CAPACITY)
+  );
 };
 export function floorAt(x) {
   return floor[clamp((x / 6) | 0, 0, floor.length - 1)];

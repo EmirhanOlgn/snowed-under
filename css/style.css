@@ -118,14 +118,14 @@ h1 {
 #coin svg {
   width: 20px;
 }
-#load {
+.bar {
   height: 8px;
   border-radius: 4px;
   background: #1f1f1e;
   overflow: hidden;
   flex: 1;
 }
-#load i {
+.bar i {
   display: block;
   height: 100%;
   width: 0;
@@ -135,7 +135,8 @@ h1 {
 #load.bad i {
   background: #ff6242;
 }
-#pct {
+#pct,
+#goalPct {
   font-size: 14px;
   width: 76px;
   text-align: right;
@@ -191,7 +192,7 @@ button:focus-visible {
   padding: 6px 4px;
   font-size: 15px;
 }
-#foot span {
+#time {
   color: var(--dim);
   font-variant-numeric: tabular-nums;
 }
@@ -223,7 +224,7 @@ button:focus-visible {
   font-size: 17px;
   color: #d8d6cf;
 }
-#end button {
+#end #again {
   background: var(--hot);
   color: #1d100b;
   font-weight: 600;
@@ -245,5 +246,78 @@ button:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   #say::after {
     animation: none;
+  }
+}
+
+[hidden] {
+  display: none !important;
+}
+#goal i {
+  background: var(--teal);
+}
+#goalRow {
+  margin-top: 4px;
+}
+#stars {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+#stars svg {
+  width: 44px;
+}
+#stars svg,
+#grid svg {
+  color: #55544f;
+}
+#stars svg.won,
+#grid svg.won {
+  color: #f4c667;
+}
+#grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 46vh;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+#grid:not(:empty) {
+  margin-bottom: 18px;
+}
+#grid button {
+  background: var(--box);
+  border: 1px solid var(--line);
+  text-align: center;
+  padding: 8px 4px;
+}
+#grid button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#grid b {
+  display: block;
+  font-size: 20px;
+}
+#grid svg {
+  width: 14px;
+  margin: 0 1px;
+}
+#end > div {
+  background: #232322;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 28px 26px 22px;
+}
+@media (max-width: 560px) {
+  #foot {
+    font-size: 14px;
+    gap: 0;
+    padding: 6px 0;
+  }
+  #foot button {
+    padding: 4px 6px;
+    white-space: nowrap;
   }
 }

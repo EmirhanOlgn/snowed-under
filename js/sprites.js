@@ -1,4 +1,4 @@
-import { SNOW, SHADE } from './config.js';
+import { SHOVEL, SNOW, SHADE } from './config.js';
 import { $, TAU, rand, clamp } from './utils.js';
 import { game, scale, toolScale } from './state.js';
 import { aim, power } from './simulation.js';
@@ -193,7 +193,7 @@ export function player() {
   } else {
     character();
     if (t === 'shovel') {
-      const f = Math.min(1, p.load / (820 * toolScale * power()));
+      const f = Math.min(1, p.load / (SHOVEL.load * toolScale * power()));
       ctx.save();
       ctx.translate(10, -17);
       ctx.rotate(p.swing ? (-1.5 * p.swing) / 0.25 : p.dig ? 0.12 - f * 0.12 : -0.75);
