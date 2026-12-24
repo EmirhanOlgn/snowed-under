@@ -4,7 +4,15 @@ A cozy 2D snow-shoveling game for the browser. Snow keeps piling up on the box. 
 
 **Play it: https://snow.emir.ws** (works on computers, phones and tablets)
 
-![A small orange character plows snow and a snowman off the edge, then clears the rest with a snow blower](assets/gameplay.gif)
+[![A small orange character shovels, blows and plows snow and a snowman off the edge](assets/gameplay.gif)](https://snow.emir.ws/assets/trailer.mp4)
+
+**[Watch the 30-second trailer with sound](https://snow.emir.ws/assets/trailer.mp4)**
+
+| Break the ice | Mind the penguin |
+| --- | --- |
+| ![The shovel cracks a block of ice until it shatters](assets/ice.gif) | ![The snow plow lifts its blade to pass over a penguin](assets/penguin.gif) |
+| **Survive the blizzard** | **On your phone, too** |
+| ![Wind piles up the snow while a giant snowball falls](assets/storm.gif) | ![The game on a phone held sideways and upright](assets/phone.gif) |
 
 ## How to play
 
@@ -53,7 +61,7 @@ Then open http://localhost:8000.
 Bump the version in `index.html` so browsers do not mix old and new files:
 
 ```bash
-sed -i 's/?v=5/?v=6/g' index.html
+sed -i 's/?v=6/?v=7/g' index.html
 ```
 
 ## Code
