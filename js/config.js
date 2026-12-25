@@ -17,7 +17,9 @@ export const BLADE = { height: 74, perLevel: 8 }; // deepest pile the plow can h
 // Engine heat per second (0 to 1). A heavy heap adds `strain`; at 1 the engine stalls.
 export const HEAT = { plow: 0.13, blower: 0.11, strain: 0.13, cool: 0.38, perRank: 0.05, stall: 2.6 };
 export const ICE = { hits: 3, max: 4, load: 0.04, coins: 12 };
-export const PENGUIN = { safe: 20, setback: 0.08, fine: 40 };
+// A penguin tips you for a safe walk. Only pushing it off the wrong edge costs you, and `forgiven`
+// of those are free before a flake is lost.
+export const PENGUIN = { safe: 20, setback: 0.04, fine: 20, forgiven: 1 };
 export const MAX_FLAKES = 480;
 export const REPOSE = 0.65; // steepest slope snow holds before it slides
 export const SNOW = '#eceae4';

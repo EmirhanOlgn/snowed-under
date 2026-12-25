@@ -44,7 +44,7 @@ export const LEVELS = [
     secs: 60,
     gold: 13,
     birds: 9,
-    hint: 'Never push a penguin off! Let go to lift the blade over them.',
+    hint: 'Penguins walk where they face. Let go to lift the blade, never push them back!',
   },
   {
     name: 'Black ice',
@@ -81,7 +81,7 @@ export const LEVELS = [
     gold: 11,
     men: 8,
     birds: 11,
-    hint: 'Snowmen off, penguins on. Do not mix them up.',
+    hint: 'Snowmen can go off any edge, penguins only where they are heading.',
   },
   {
     name: 'Blizzard season',

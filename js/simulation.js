@@ -193,9 +193,10 @@ export function step(dt) {
     if (due('birds', R.birds)) {
       game.next.birds = R.birds * randRange(0.8, 1.2);
       if (game.birds.length < 3) {
-        const dir = rand() < 0.5 ? -1 : 1;
-        game.birds.push({ x: dir > 0 ? 6 : boxW - 6, y: -40, dir, v: 0, pushed: 0, t: 0 });
-        say('A penguin is crossing. Let go to lift the blade over it.');
+        // drops in by parachute and heads for the far side, so there is time to see it coming
+        const x = randRange(0.12, 0.88) * boxW;
+        game.birds.push({ x, y: -boxY - 5, dir: x < boxW / 2 ? 1 : -1, v: 0, pushed: 0, t: 0, air: 1 });
+        say('A penguin is dropping in. Let it walk to the edge it is facing.');
       }
     }
   }
@@ -417,7 +418,7 @@ export function step(dt) {
     }
     return o.life > 0;
   });
-  // penguins walk across; pushing one off costs you
+  // penguins walk to the edge they face; pushing one off the other edge costs you
   keep(game.birds, (o) => {
     o.t += dt;
     o.pushed = Math.max(0, o.pushed - dt);
@@ -426,6 +427,15 @@ export function step(dt) {
       o.y += o.vy * dt;
       o.x += o.v * dt;
       return o.y < screenH;
+    }
+    if (o.air) {
+      o.y += 80 * dt;
+      o.x = clamp(o.x + game.wind * 0.15 * dt, 24, boxW - 24);
+      if (o.y >= -heightAt(o.x)) {
+        o.air = 0;
+        hiss(500, 0.15, 0.08);
+      }
+      return true;
     }
     if (dig && !blower && Math.abs(o.x - bx - p.dir * 6) < 20 * scale) {
       if (!o.pushed) tone(900, 0.12, 0.08, 'square', 600);
@@ -439,7 +449,8 @@ export function step(dt) {
       o.off = 1;
       o.vy = -190;
       o.v = (o.x < 2 ? -1 : 1) * 80;
-      if (o.pushed) losePenguin(o);
+      if (o.pushed && Math.sign(o.v) !== o.dir) losePenguin(o);
+      else if (o.pushed) say('A bumpy ride, but that was its way. No harm done, just no tip.');
       else if (run) pay(PENGUIN.safe, clamp(o.x, 20, boxW - 20), -60);
     }
     return true;
@@ -633,7 +644,7 @@ function losePenguin(o) {
     game.money = Math.max(0, game.money - PENGUIN.fine);
     popups.push({ x, y: -70, t: 0, s: '-' + PENGUIN.fine, bad: 1 });
   }
-  say('You pushed a penguin off! Lift the blade when one is in the way.');
+  say('Wrong way! Lift the blade when a penguin walks toward you.');
 }
 function collapse() {
   game.phase = 'dead';
@@ -670,7 +681,7 @@ function collapse() {
   );
 }
 function winLevel() {
-  const stars = Math.max(1, starsFor(game.peak) - (game.lost ? 1 : 0)),
+  const stars = Math.max(1, starsFor(game.peak) - (game.lost > PENGUIN.forgiven ? 1 : 0)),
     before = progress.stars[game.level - 1] || 0,
     bonus = Math.max(0, stars - before) * 15 + (before ? 0 : 20 + game.level * 10);
   game.phase = 'won';
@@ -685,8 +696,8 @@ function winLevel() {
   showResult(
     `Level ${game.level} clear`,
     `Peak load ${Math.round(game.peak * 100)}%.` +
-      (game.lost
-        ? ' Losing a penguin cost you a flake.'
+      (game.lost > PENGUIN.forgiven
+        ? ' Losing more than one penguin cost you a flake.'
         : stars < 3
           ? ` Stay under ${Math.round(STAR_LOAD[stars - 1] * 100)}% for ${stars + 1} stars.`
           : ' Spotless work!') +

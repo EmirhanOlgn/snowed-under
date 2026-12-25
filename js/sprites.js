@@ -252,6 +252,23 @@ export function player() {
   }
   ctx.restore();
 }
+function parachute(color) {
+  line('#aba9a2', 1, -24, -84, 0, -40, 24, -84);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(-30, -82);
+  ctx.quadraticCurveTo(0, -128, 30, -82);
+  ctx.quadraticCurveTo(15, -90, 0, -82);
+  ctx.quadraticCurveTo(-15, -90, -30, -82);
+  ctx.fill();
+  ctx.fillStyle = '#f1efe9';
+  ctx.beginPath();
+  ctx.moveTo(-10, -86);
+  ctx.quadraticCurveTo(-7, -106, 0, -105);
+  ctx.quadraticCurveTo(7, -106, 10, -86);
+  ctx.quadraticCurveTo(4, -86, 0, -82);
+  ctx.fill();
+}
 export function snowman(o) {
   ctx.save();
   ctx.translate(o.x, o.y + 3);
@@ -259,21 +276,7 @@ export function snowman(o) {
   ctx.scale(k, k);
   ctx.rotate(o.off ? o.v * o.vy * 0.00003 : clamp(o.v / 500, -0.4, 0.4) + Math.sin(o.t * 3) * 0.03);
   if (!o.land) {
-    line('#aba9a2', 1, -24, -84, 0, -40, 24, -84);
-    ctx.fillStyle = '#c5492f';
-    ctx.beginPath();
-    ctx.moveTo(-30, -82);
-    ctx.quadraticCurveTo(0, -128, 30, -82);
-    ctx.quadraticCurveTo(15, -90, 0, -82);
-    ctx.quadraticCurveTo(-15, -90, -30, -82);
-    ctx.fill();
-    ctx.fillStyle = '#f1efe9';
-    ctx.beginPath();
-    ctx.moveTo(-10, -86);
-    ctx.quadraticCurveTo(-7, -106, 0, -105);
-    ctx.quadraticCurveTo(7, -106, 10, -86);
-    ctx.quadraticCurveTo(4, -86, 0, -82);
-    ctx.fill();
+    parachute('#c5492f');
   }
   line('#6d4c34', 2.5, -12, -24, -26, -34);
   line('#6d4c34', 2.5, 12, -24, 26, -36);
@@ -334,9 +337,10 @@ export function penguin(o) {
   ctx.translate(o.x, o.y + 2);
   const k = 0.8 + 0.2 * scale,
     dir = o.pushed ? Math.sign(o.v) || o.dir : o.dir,
-    sway = o.off || o.pushed ? 0.35 : Math.sin(o.t * 9) * 0.12;
+    sway = o.air ? Math.sin(o.t * 2.2) * 0.1 : o.off || o.pushed ? 0.35 : Math.sin(o.t * 9) * 0.12;
   ctx.scale(dir * k, k);
   ctx.rotate(sway);
+  if (o.air) parachute('#5fb3ab');
   blob(-5, -1, 6, 3, '#e8963a');
   blob(6, -1, 6, 3, '#e8963a');
   blob(0, -19, 13, 19, '#33363d');
@@ -347,7 +351,8 @@ export function penguin(o) {
   blob(8, -33, 1.7, o.pushed ? 2.8 : 2, '#1c1c1e');
   poly('#e8963a', 11, -32, 20, -29, 11, -27);
   line('#5fb3ab', 5, -8, -25, 1, -22, 9, -24);
-  const flap = o.pushed || o.off ? -1.1 + Math.sin(o.t * 40) * 0.5 : 0.25;
+  const flap =
+    o.pushed || o.off ? -1.1 + Math.sin(o.t * 40) * 0.5 : o.air ? -0.7 + Math.sin(o.t * 12) * 0.4 : 0.25;
   ctx.translate(-6, -22);
   ctx.rotate(flap);
   blob(-2, 7, 3.6, 10, '#1f2126');

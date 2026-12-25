@@ -22,7 +22,7 @@ A cozy 2D snow-shoveling game for the browser. Snow keeps piling up on the box. 
 - Past 100% load the box starts to crack. You have 5 seconds to lighten it.
 - Engines overheat. Let go before the gauge above the machine fills up.
 - Ice stops the plow. Switch to the shovel and break it with three clicks.
-- Never push a penguin off the box, it sets your goal back. Let go to lift the blade over it.
+- Penguins parachute in and walk to the edge they face. Helping one along is fine, but pushing it off the wrong edge sets your goal back. Let go to lift the blade over it.
 - Watch out for blizzards, giant snowballs and parachuting snowmen. Try throwing snow at the moon.
 
 ### On a phone
@@ -61,7 +61,7 @@ Then open http://localhost:8000.
 Bump the version in `index.html` so browsers do not mix old and new files:
 
 ```bash
-sed -i 's/?v=7/?v=8/g' index.html
+sed -i 's/?v=8/?v=9/g' index.html
 ```
 
 ## Code
